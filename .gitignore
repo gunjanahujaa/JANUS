@@ -1,0 +1,147 @@
+# =============================================================================
+#  AI Agent Security Gateway — Root .gitignore
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+MANIFEST
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.cover
+
+# Type checking
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pytype/
+
+# ---------------------------------------------------------------------------
+# Environment & Secrets  ← never commit these
+# ---------------------------------------------------------------------------
+.env
+.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!backend/.env.example
+
+# ---------------------------------------------------------------------------
+# Database files
+# ---------------------------------------------------------------------------
+*.db
+*.sqlite
+*.sqlite3
+security_gateway.db
+database/*.db
+database/*.sqlite3
+
+# ---------------------------------------------------------------------------
+# Node / Next.js Frontend
+# ---------------------------------------------------------------------------
+frontend/node_modules/
+node_modules/
+
+# Next.js build outputs
+frontend/.next/
+frontend/out/
+frontend/build/
+.next/
+out/
+
+# Vite (if used elsewhere)
+.vite/
+dist/
+
+# Package manager debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Yarn
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+.pnp
+.pnp.*
+
+# Testing / coverage (JS)
+frontend/coverage/
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+frontend/next-env.d.ts
+
+# Vercel
+.vercel
+
+# ---------------------------------------------------------------------------
+# Docker
+# ---------------------------------------------------------------------------
+# Uncomment if you don't want to track local override files
+# docker-compose.override.yml
+
+# ---------------------------------------------------------------------------
+# IDE / Editor
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# ---------------------------------------------------------------------------
+# OS Generated
+# ---------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ---------------------------------------------------------------------------
+# Certificates & Keys  ← never commit private keys
+# ---------------------------------------------------------------------------
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# ---------------------------------------------------------------------------
+# Logs
+# ---------------------------------------------------------------------------
+*.log
+logs/

@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./security_gateway.db
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./backend/security_gateway.db:/app/security_gateway.db
+
