@@ -65,6 +65,72 @@ An enterprise security checkpoint and defense gateway for AI agents. Sits betwee
 
 ---
 
+## 📦 Installation & Setup
+
+### Prerequisites
+
+Make sure you have the following installed:
+- [Python 3.10+](https://www.python.org/downloads/)
+- [Node.js 18+](https://nodejs.org/) & npm
+- [Git](https://git-scm.com/)
+- A **Gemini API Key** → [Get one here](https://aistudio.google.com/app/apikey)
+
+---
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/dhruvgupta1323/JANUS.git
+cd JANUS
+```
+
+---
+
+### 2. Backend Setup
+
+**Create and activate a virtual environment:**
+
+```bash
+# Windows
+python -m venv venv
+venv\Scripts\activate
+
+# macOS / Linux
+python -m venv venv
+source venv/bin/activate
+```
+
+**Install Python dependencies:**
+
+```bash
+pip install -r backend/requirements.txt
+```
+
+**Configure environment variables:**
+
+Create a `.env` file inside the `backend/` directory:
+
+```bash
+# backend/.env
+GEMINI_API_KEY=your_gemini_api_key_here
+SECRET_KEY=your_secret_key_here
+ADMIN_PASSWORD=your_admin_password_here
+```
+
+> ⚠️ Never commit your `.env` file — it is already listed in `.gitignore`.
+
+---
+
+### 3. Frontend Setup (Optional — Next.js Dashboard)
+
+```bash
+cd frontend
+npm install
+cd ..
+```
+
+---
+
 ## 🛠️ Getting Started
 
 ### Option 1: Quickstart (Single-Server FastAPI + Dashboard)
