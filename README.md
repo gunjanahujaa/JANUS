@@ -4,6 +4,13 @@ An enterprise security checkpoint and defense gateway for AI agents. Sits betwee
 
 ---
 
+## 🎥 Demo Video
+[![Janus AI Agent Security Gateway — Demo](https://img.youtube.com/vi/N5RjKnfCNoc/maxresdefault.jpg)](https://www.youtube.com/watch?v=N5RjKnfCNoc)
+
+▶️ [Watch the Janus Demo on YouTube](https://www.youtube.com/watch?v=N5RjKnfCNoc)
+
+---
+
 ## 📐 Security Architecture & Workflow
 
 ```
