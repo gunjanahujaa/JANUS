@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  CheckCircle2, AlertTriangle, RefreshCw, XCircle, User, ShieldCheck, MessageSquareWarning, Shield
+  CheckCircle2, AlertTriangle, RefreshCw, XCircle, ShieldCheck, MessageSquareWarning
 } from 'lucide-react';
 import { ApprovalItem, submitApprovalDecision } from '@/lib/api';
 
@@ -18,12 +18,14 @@ export default function HITLApprovals({ approvals, onRefresh }: HITLApprovalsPro
   const [resolvedStatus, setResolvedStatus] = useState<Record<string, { status: 'APPROVED' | 'REJECTED'; output?: any; reason?: string }>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
-  const pendingList = approvals.filter((a) => a.status === 'PENDING' && !resolvedStatus[a.id]);
+  const safeApprovals = Array.isArray(approvals) ? approvals : [];
+  const pendingList = safeApprovals.filter((a) => a?.status === 'PENDING' && !resolvedStatus[a.id]);
 
-  const getRiskColor = (s: number) => {
-    if (s >= 75) return '#EF4444';
-    if (s >= 50) return '#F59E0B';
-    if (s >= 25) return '#EAB308';
+  const getRiskColor = (s?: number) => {
+    const score = typeof s === 'number' && !isNaN(s) ? s : 0;
+    if (score >= 75) return '#EF4444';
+    if (score >= 50) return '#F59E0B';
+    if (score >= 25) return '#EAB308';
     return '#22C55E';
   };
 
@@ -102,11 +104,11 @@ export default function HITLApprovals({ approvals, onRefresh }: HITLApprovalsPro
           </div>
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            Approved Today: <span className="font-mono font-bold text-emerald-400 text-sm">{Object.values(resolvedStatus).filter(v => v.status === 'APPROVED').length}</span>
+            Approved Today: <span className="font-mono font-bold text-emerald-400 text-sm">{Object.values(resolvedStatus).filter(v => v?.status === 'APPROVED').length}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-rose-400" />
-            Rejected Today: <span className="font-mono font-bold text-rose-400 text-sm">{Object.values(resolvedStatus).filter(v => v.status === 'REJECTED').length}</span>
+            Rejected Today: <span className="font-mono font-bold text-rose-400 text-sm">{Object.values(resolvedStatus).filter(v => v?.status === 'REJECTED').length}</span>
           </div>
         </div>
 
@@ -116,7 +118,7 @@ export default function HITLApprovals({ approvals, onRefresh }: HITLApprovalsPro
       </div>
 
       {/* Approvals Cards List */}
-      {approvals.length === 0 ? (
+      {safeApprovals.length === 0 ? (
         <div className="bg-[#111827] border border-slate-800 rounded-xl p-14 text-center text-slate-500 flex flex-col items-center gap-3">
           <ShieldCheck className="w-10 h-10 text-emerald-400/70 stroke-1" />
           <div className="text-sm font-semibold text-slate-200">Approval Queue Clear</div>
@@ -127,12 +129,13 @@ export default function HITLApprovals({ approvals, onRefresh }: HITLApprovalsPro
       ) : (
         <div className="space-y-4">
           <AnimatePresence>
-            {approvals.map((item) => {
+            {safeApprovals.map((item) => {
               const res = resolvedStatus[item.id];
               const isResolved = item.status !== 'PENDING' || !!res;
               const currentStatus = res ? res.status : item.status;
-              const score = item.risk_score || 0;
+              const score = typeof item?.risk_score === 'number' && !isNaN(item.risk_score) ? item.risk_score : 0;
               const col = getRiskColor(score);
+              const threatReasons = Array.isArray(item?.threat_reasons) ? item.threat_reasons : [];
 
               return (
                 <motion.div
@@ -238,10 +241,10 @@ export default function HITLApprovals({ approvals, onRefresh }: HITLApprovalsPro
                   )}
 
                   {/* Warnings */}
-                  {item.threat_reasons && item.threat_reasons.length > 0 && (
+                  {threatReasons.length > 0 && (
                     <div className="space-y-1.5">
                       <span className="text-xs font-semibold text-amber-400 uppercase tracking-wider">Gateway Warnings</span>
-                      {item.threat_reasons.map((r, i) => (
+                      {threatReasons.map((r, i) => (
                         <div key={i} className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-center gap-2">
                           <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
                           <span>{r}</span>

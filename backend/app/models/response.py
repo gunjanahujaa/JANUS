@@ -32,4 +32,7 @@ class SecurityAnalysisResponse(BaseModel):
     exfiltration_details: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Data exfiltration & obfuscation detection summary")
     anomaly_details: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Behavioral anomaly analysis metrics")
     parameter_diffs: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Diff between requested vs sanitized tool parameters")
-
+    context_extraction: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Stage 1 context extraction details")
+    classification: Optional[str] = Field("SAFE", description="Stage 2 classification: SAFE, SUSPICIOUS, or MALICIOUS")
+    reasoning: Optional[str] = Field(None, description="Stage 3 chain-of-thought security reasoning")
+    recommended_action: Optional[str] = Field(None, description="Stage 5 recommended mitigation action")

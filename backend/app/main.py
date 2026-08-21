@@ -45,11 +45,13 @@ app.include_router(rules.router, prefix="/api/v1")
 if os.path.isdir(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+from fastapi.responses import FileResponse, JSONResponse
+
 @app.get("/{full_path:path}")
 async def serve_spa(request: Request, full_path: str):
     # If API route not found, return 404
     if full_path.startswith("api/"):
-        return {"detail": "API route not found"}, 404
+        return JSONResponse(status_code=404, content={"detail": "API route not found"})
 
     # Serve SPA index.html for all frontend routes
     index_file = os.path.join(STATIC_DIR, "index.html")

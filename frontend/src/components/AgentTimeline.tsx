@@ -14,14 +14,16 @@ interface Props {
 }
 
 export default function AgentTimeline({ traces }: Props) {
+  const safeTraces = Array.isArray(traces) ? traces : [];
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(
-    traces.length > 0 ? traces[0].execution_id : null
+    safeTraces.length > 0 ? safeTraces[0].execution_id : null
   );
   const [expandedStepIndex, setExpandedStepIndex] = useState<number | null>(null);
 
-  const activeTrace = traces.find((t) => t.execution_id === selectedTraceId) || traces[0];
+  const activeTrace = safeTraces.find((t) => t.execution_id === selectedTraceId) || safeTraces[0];
+  const safeSteps = Array.isArray(activeTrace?.steps) ? activeTrace.steps : [];
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status?: string) => {
     switch (status) {
       case 'PASSED':
         return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> PASSED</span>;
@@ -46,14 +48,14 @@ export default function AgentTimeline({ traces }: Props) {
           </div>
         </div>
 
-        {traces.length > 0 && (
+        {safeTraces.length > 0 && (
           <select
             value={selectedTraceId || ''}
             onChange={(e) => setSelectedTraceId(e.target.value)}
             aria-label="Select execution trace run"
             className="bg-[#0F172A] text-slate-200 text-xs font-mono px-3 py-1.5 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
           >
-            {traces.map((t, idx) => (
+            {safeTraces.map((t, idx) => (
               <option key={t.execution_id} value={t.execution_id}>
                 Run #{idx + 1}: {t.execution_id} ({t.status})
               </option>
@@ -71,20 +73,21 @@ export default function AgentTimeline({ traces }: Props) {
           <div className="flex items-center justify-between flex-wrap gap-4 p-3.5 rounded-xl bg-[#0F172A] border border-slate-800">
             <div>
               <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Prompt Payload</span>
-              <p className="text-xs text-slate-200 font-medium mt-0.5">"{activeTrace.prompt}"</p>
+              <p className="text-xs text-slate-200 font-medium mt-0.5">"{activeTrace?.prompt || ''}"</p>
             </div>
             <div className="flex items-center gap-4 text-xs font-mono">
               <div className="flex items-center gap-1.5 text-slate-400">
                 <Clock className="w-3.5 h-3.5" />
-                <span>{activeTrace.duration_ms} ms</span>
+                <span>{activeTrace?.duration_ms ?? 0} ms</span>
               </div>
-              <div>{getStatusBadge(activeTrace.status)}</div>
+              <div>{getStatusBadge(activeTrace?.status)}</div>
             </div>
           </div>
 
           <div className="relative pl-6 space-y-4 before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-800">
-            {activeTrace.steps.map((step, idx) => {
+            {safeSteps.map((step, idx) => {
               const isExpanded = expandedStepIndex === idx;
+              const threatBadges = Array.isArray(step?.threat_badges) ? step.threat_badges : [];
 
               return (
                 <div key={idx} className="relative group">
@@ -134,11 +137,11 @@ export default function AgentTimeline({ traces }: Props) {
                             <p className="bg-[#0F172A] p-2.5 rounded-lg border border-slate-800 text-slate-200">{step.details}</p>
                           </div>
 
-                          {step.threat_badges && step.threat_badges.length > 0 && (
+                          {threatBadges.length > 0 && (
                             <div>
                               <span className="text-slate-400 uppercase text-[10px] font-semibold block mb-1">Matched Security Signatures</span>
                               <div className="flex flex-wrap gap-1.5">
-                                {step.threat_badges.map((b, i) => (
+                                {threatBadges.map((b, i) => (
                                   <span key={i} className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[10px]">
                                     {b}
                                   </span>

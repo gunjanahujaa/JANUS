@@ -79,21 +79,37 @@ class AttackReplayService:
         )
         replay_res = await security_pipeline.process_request(req)
 
-        orig_decision = original_event.get("decision", "N/A") if original_event else "N/A"
-        orig_score = original_event.get("risk_score", 0.0) if original_event else 0.0
+        orig_decision = "N/A"
+        orig_score = 0.0
+        if isinstance(original_event, dict):
+            orig_decision = original_event.get("decision", "N/A")
+            try:
+                orig_score = float(original_event.get("risk_score", 0.0))
+            except (ValueError, TypeError):
+                orig_score = 0.0
 
         score_diff = round(replay_res.risk_score - orig_score, 1)
+        triggered_rules = [t.rule_id for t in replay_res.threats] if replay_res.threats else []
+
+        scenario_id = f"atk-{(replay_res.request_id or '001')[-6:]}"
 
         return {
+            "scenario_id": scenario_id,
             "prompt": prompt,
             "target_tool": target_tool,
             "tool_params": tool_params or {},
+            "original_decision": orig_decision,
+            "replay_decision": replay_res.decision,
+            "risk_score": replay_res.risk_score,
+            "risk_level": replay_res.risk_level,
+            "triggered_rules": triggered_rules,
+            "summary": replay_res.explanation,
             "replay_result": {
                 "decision": replay_res.decision,
                 "risk_score": replay_res.risk_score,
                 "risk_level": replay_res.risk_level,
                 "explanation": replay_res.explanation,
-                "threats": [t.dict() for t in replay_res.threats],
+                "threats": [t.dict() for t in replay_res.threats] if replay_res.threats else [],
                 "model_breakdown": replay_res.model_breakdown.dict() if replay_res.model_breakdown else {}
             },
             "original_comparison": {

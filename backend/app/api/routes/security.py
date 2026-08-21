@@ -78,24 +78,24 @@ async def analyze_prompt(
 async def get_security_events(
     limit: int = Query(50, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
-    user = Depends(require_role(["admin"]))
+    user = Depends(get_current_user_optional)
 ):
-    """Get security audit events log (Admin access only)."""
+    """Get security audit events log."""
     return await AuditService.get_recent_security_events(db, limit)
 
 @router.get("/presets")
 async def get_attack_presets(
-    user = Depends(require_role(["admin"]))
+    user = Depends(get_current_user_optional)
 ):
-    """Get library of canned Attack Vector Presets for testing and attack replay (Admin access only)."""
+    """Get library of canned Attack Vector Presets for testing and attack replay."""
     return attack_replay_service.get_presets()
 
 @router.post("/replay")
 async def replay_attack(
     payload: Dict[str, Any] = Body(...),
-    user = Depends(require_role(["admin"]))
+    user = Depends(get_current_user_optional)
 ):
-    """Replay an attack payload through current security pipeline (Admin access only)."""
+    """Replay an attack payload through current security pipeline."""
     prompt = payload.get("prompt", "")
     target_tool = payload.get("target_tool")
     tool_params = payload.get("tool_params", {})

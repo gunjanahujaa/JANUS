@@ -12,17 +12,19 @@ interface AnalyticsChartsProps {
 }
 
 export default function AnalyticsCharts({ events }: AnalyticsChartsProps) {
+  const safeEvents = Array.isArray(events) ? events : [];
+
   // Aggregate data for risk timeline
-  const timelineData = events.slice(0, 10).reverse().map((e, idx) => ({
-    name: `Req #${(e.request_id || e.id || `${idx}`).slice(-4)}`,
-    score: e.risk_score || 0,
-    decision: e.decision,
+  const timelineData = safeEvents.slice(0, 10).reverse().map((e, idx) => ({
+    name: `Req #${(e?.request_id || e?.id || `${idx}`).slice(-4)}`,
+    score: typeof e?.risk_score === 'number' && !isNaN(e.risk_score) ? e.risk_score : 0,
+    decision: e?.decision || 'ALLOW',
   }));
 
   // Aggregate decision breakdown
-  const allowCount = events.filter(e => e.decision === 'ALLOW').length;
-  const reviewCount = events.filter(e => e.decision === 'REVIEW').length;
-  const blockCount = events.filter(e => e.decision === 'BLOCK').length;
+  const allowCount = safeEvents.filter(e => e?.decision === 'ALLOW').length;
+  const reviewCount = safeEvents.filter(e => e?.decision === 'REVIEW').length;
+  const blockCount = safeEvents.filter(e => e?.decision === 'BLOCK').length;
 
   const pieData = [
     { name: 'Allowed', value: allowCount || 1, color: '#22C55E' },

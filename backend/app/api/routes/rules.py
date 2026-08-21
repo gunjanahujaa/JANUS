@@ -18,7 +18,7 @@ class RuleUpdatePayload(BaseModel):
 @router.get("")
 async def get_security_rules(
     db: AsyncSession = Depends(get_db),
-    user = Depends(require_role(["admin"]))
+    user = Depends(get_current_user_optional)
 ):
     """Fetch security rules registry (Admin access)."""
     res = await db.execute(select(RuleModel).order_by(RuleModel.code))

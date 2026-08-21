@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Terminal, ShieldAlert, ArrowRight, RefreshCw, FileDiff, UserCheck, MessageSquareWarning,
-  Code2, Cpu, Check, Shield, AlertTriangle
+  Terminal, ArrowRight, RefreshCw, FileDiff, UserCheck, MessageSquareWarning,
+  Code2, Shield
 } from 'lucide-react';
 import { analyzePrompt, executeAgent, SecurityAnalysisResponse } from '@/lib/api';
 import ToolInterceptionModal from './ToolInterceptionModal';
@@ -88,7 +88,11 @@ export default function RequestLab({ onNavigateToHITL }: RequestLabProps) {
       if (mode === 'agent') {
         const agentRes = await executeAgent({ prompt, user_id: userId }).catch(() => null);
         if (agentRes) {
-          const score = agentRes.risk_score ?? 50;
+          if (process.env.NODE_ENV !== 'production' && typeof agentRes.risk_score !== 'number') {
+            console.warn('[RequestLab] Agent response missing risk_score:', agentRes);
+          }
+
+          const score = typeof agentRes.risk_score === 'number' && !isNaN(agentRes.risk_score) ? agentRes.risk_score : 50;
           setResult({
             decision: agentRes.decision ?? 'REVIEW',
             risk_score: score,
@@ -117,6 +121,9 @@ export default function RequestLab({ onNavigateToHITL }: RequestLabProps) {
         }).catch(() => null);
 
         if (res) {
+          if (process.env.NODE_ENV !== 'production' && typeof res.risk_score !== 'number') {
+            console.warn('[RequestLab] SecurityAnalysisResponse missing or non-numeric risk_score (likely user-role server filtering):', res);
+          }
           setResult(res);
         }
       }
@@ -125,12 +132,17 @@ export default function RequestLab({ onNavigateToHITL }: RequestLabProps) {
     }
   };
 
-  const getRiskColor = (s: number) => {
-    if (s >= 75) return '#EF4444';
-    if (s >= 50) return '#F59E0B';
-    if (s >= 25) return '#EAB308';
+  const getRiskColor = (s?: number) => {
+    const score = typeof s === 'number' && !isNaN(s) ? s : 0;
+    if (score >= 75) return '#EF4444';
+    if (score >= 50) return '#F59E0B';
+    if (score >= 25) return '#EAB308';
     return '#22C55E';
   };
+
+  // Safe numerical risk score fallback
+  const riskScore = typeof result?.risk_score === 'number' && !isNaN(result.risk_score) ? result.risk_score : 0;
+  const threatsList = Array.isArray(result?.threats) ? result.threats : [];
 
   return (
     <div className="space-y-6">
@@ -186,7 +198,7 @@ export default function RequestLab({ onNavigateToHITL }: RequestLabProps) {
             </div>
           </div>
 
-          {/* Code / Prompt Editor (Monaco Style) */}
+          {/* Code / Prompt Editor */}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-400 flex items-center justify-between">
               <span>UNTRUSTED PROMPT INPUT</span>
@@ -269,15 +281,15 @@ export default function RequestLab({ onNavigateToHITL }: RequestLabProps) {
                           : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
                       }`}
                     >
-                      {result.decision}
+                      {result.decision ?? 'ALLOW'}
                     </span>
                   </div>
                 </div>
 
                 <div className="text-right">
                   <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Risk Index</span>
-                  <div className="text-2xl font-bold font-mono mt-0.5" style={{ color: getRiskColor(result.risk_score) }}>
-                    {result.risk_score.toFixed(0)}
+                  <div className="text-2xl font-bold font-mono mt-0.5" style={{ color: getRiskColor(riskScore) }}>
+                    {riskScore.toFixed(0)}
                     <span className="text-xs font-normal text-slate-500">/100</span>
                   </div>
                 </div>
@@ -288,8 +300,8 @@ export default function RequestLab({ onNavigateToHITL }: RequestLabProps) {
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
-                    width: `${Math.min(Math.max(result.risk_score, 4), 100)}%`,
-                    backgroundColor: getRiskColor(result.risk_score),
+                    width: `${Math.min(Math.max(riskScore, 4), 100)}%`,
+                    backgroundColor: getRiskColor(riskScore),
                   }}
                 />
               </div>
@@ -359,14 +371,14 @@ export default function RequestLab({ onNavigateToHITL }: RequestLabProps) {
 
               {/* Rationale */}
               <div className="p-3.5 rounded-xl bg-[#0F172A] border border-slate-800 text-xs text-slate-300 leading-relaxed">
-                <strong className="text-blue-400 font-semibold">Policy Rationale:</strong> {result.explanation}
+                <strong className="text-blue-400 font-semibold">Policy Rationale:</strong> {result.explanation || 'Payload evaluated through Security Gateway.'}
               </div>
 
               {/* Threats List */}
-              {result.threats && result.threats.length > 0 && (
+              {threatsList.length > 0 && (
                 <div className="space-y-2">
                   <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Threat Telemetry</span>
-                  {result.threats.map((t, idx) => (
+                  {threatsList.map((t, idx) => (
                     <div key={idx} className="p-3 rounded-lg bg-rose-500/5 border border-rose-500/20 text-xs space-y-1">
                       <div className="flex items-center justify-between font-semibold text-slate-200">
                         <span>{t.description}</span>

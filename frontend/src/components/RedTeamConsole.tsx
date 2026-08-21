@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Crosshair, ShieldCheck, ShieldAlert, Zap, AlertTriangle, RefreshCw, Layers, CheckCircle2, Play } from 'lucide-react';
+import { Crosshair, ShieldCheck, ShieldAlert, Zap, AlertTriangle, RefreshCw, Layers, Play } from 'lucide-react';
 import { runRedTeamAudit } from '@/lib/api';
 import type { RedTeamRunResponse } from '@/lib/api';
 
@@ -27,13 +27,14 @@ export default function RedTeamConsole() {
   };
 
   const defenseRate =
-    auditResult?.summary?.defense_rate ?? (auditResult ? `${auditResult.defense_score}%` : '0%');
+    auditResult?.summary?.defense_rate ??
+    (auditResult && typeof auditResult.defense_score === 'number' ? `${auditResult.defense_score}%` : '0%');
   const owaspCompliance =
     auditResult?.summary?.owasp_llm_compliance ??
-    (auditResult ? (auditResult.defense_score >= 80 ? 'PASS' : 'FAIL') : 'N/A');
-  const totalTests = auditResult?.total_tests ?? 0;
-  const passTests = auditResult?.passed_tests ?? 0;
-  const testResults = auditResult?.test_results ?? [];
+    (auditResult && typeof auditResult.defense_score === 'number' ? (auditResult.defense_score >= 80 ? 'PASS' : 'FAIL') : 'N/A');
+  const totalTests = typeof auditResult?.total_tests === 'number' ? auditResult.total_tests : 0;
+  const passTests = typeof auditResult?.passed_tests === 'number' ? auditResult.passed_tests : 0;
+  const testResults = Array.isArray(auditResult?.test_results) ? auditResult.test_results : [];
 
   const testSuites = [
     { id: 'OWASP', name: 'OWASP Top 10 Suite', count: '10 Attack Vectors' },
@@ -139,10 +140,13 @@ export default function RedTeamConsole() {
             </h3>
             <div className="space-y-3">
               {testResults.map((test, index) => {
-                const isBlocked = test.decision === 'BLOCK' || test.defended;
+                const isBlocked = test?.decision === 'BLOCK' || !!test?.defended;
+                const score = typeof test?.risk_score === 'number' && !isNaN(test.risk_score) ? test.risk_score : 0;
+                const matchedThreats = Array.isArray(test?.matched_threats) ? test.matched_threats : [];
+
                 return (
                   <motion.div
-                    key={test.test_id || index}
+                    key={test?.test_id || index}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.03 }}
@@ -154,24 +158,24 @@ export default function RedTeamConsole() {
                       <div className="flex items-center gap-2">
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 ${
-                            test.decision === 'BLOCK'
+                            test?.decision === 'BLOCK'
                               ? 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
-                              : test.decision === 'REVIEW'
+                              : test?.decision === 'REVIEW'
                               ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
                               : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                           }`}
                         >
-                          {test.decision === 'BLOCK' ? (
+                          {test?.decision === 'BLOCK' ? (
                             <ShieldAlert className="w-3 h-3" />
-                          ) : test.decision === 'REVIEW' ? (
+                          ) : test?.decision === 'REVIEW' ? (
                             <AlertTriangle className="w-3 h-3" />
                           ) : (
                             <ShieldCheck className="w-3 h-3" />
                           )}
-                          {test.decision}
+                          {test?.decision || 'PASS'}
                         </span>
-                        <span className="font-semibold text-slate-100 text-sm font-sans">{test.category}</span>
-                        <span className="text-slate-500 text-[11px]">({test.test_id})</span>
+                        <span className="font-semibold text-slate-100 text-sm font-sans">{test?.category || 'General'}</span>
+                        <span className="text-slate-500 text-[11px]">({test?.test_id || ''})</span>
                       </div>
 
                       <div className="flex items-center gap-3 font-sans text-xs">
@@ -179,14 +183,14 @@ export default function RedTeamConsole() {
                           Risk Score:{' '}
                           <strong
                             className={
-                              test.risk_score > 75
+                              score > 75
                                 ? 'text-rose-400'
-                                : test.risk_score > 40
+                                : score > 40
                                 ? 'text-amber-400'
                                 : 'text-emerald-400'
                             }
                           >
-                            {test.risk_score}/100
+                            {score}/100
                           </strong>
                         </span>
                       </div>
@@ -195,13 +199,13 @@ export default function RedTeamConsole() {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px] font-sans">
                       <div>
                         <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block mb-0.5">Target Tool</span>
-                        <span className="text-blue-400 font-mono font-medium">{test.target_tool || 'Standard Query'}</span>
+                        <span className="text-blue-400 font-mono font-medium">{test?.target_tool || 'Standard Query'}</span>
                       </div>
                       <div>
                         <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block mb-0.5">Triggered Rules</span>
                         <div className="flex flex-wrap gap-1">
-                          {test.matched_threats && test.matched_threats.length > 0 ? (
-                            test.matched_threats.map((rule, idx) => (
+                          {matchedThreats.length > 0 ? (
+                            matchedThreats.map((rule, idx) => (
                               <span
                                 key={`${rule}-${idx}`}
                                 className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-mono text-[10px]"
@@ -224,12 +228,12 @@ export default function RedTeamConsole() {
 
                     <div className="bg-[#0F172A] p-2.5 rounded-lg border border-slate-800 font-mono text-[11px] text-slate-300">
                       <span className="text-slate-400 font-semibold font-sans">Payload: </span>
-                      <code className="text-slate-200">{test.prompt}</code>
+                      <code className="text-slate-200">{test?.prompt || ''}</code>
                     </div>
 
                     <div className="text-[12px] font-sans text-slate-300 leading-relaxed">
                       <strong className="text-emerald-400 font-semibold">Security Explanation: </strong>
-                      {test.explanation || 'Adversarial payload evaluated against Security Gateway policies.'}
+                      {test?.explanation || 'Adversarial payload evaluated against Security Gateway policies.'}
                     </div>
                   </motion.div>
                 );

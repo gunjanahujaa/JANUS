@@ -38,10 +38,14 @@ class SecurityPipeline:
         if tool_threat:
             rule_threats.append(tool_threat)
 
-        # --- STEP 2: MODEL 1 - Security LLM (Semantic Analysis) ---
-        llm_result = await llm_detector.analyze(prompt, target_tool)
+        # --- STEP 2: MODEL 1 - Security LLM (Semantic Analysis & Multi-Stage Assessment) ---
+        llm_result = await llm_detector.analyze(prompt, target_tool, tool_params)
         llm_threats = llm_result.get("threats", [])
         llm_score = llm_result.get("score", 0.0)
+        context_extraction = llm_result.get("context_extraction", {})
+        classification = llm_result.get("classification", "SAFE")
+        reasoning = llm_result.get("reasoning", "")
+        recommended_action = llm_result.get("recommended_action", "")
 
         # --- STEP 3: MODEL 2 - Attack Classifier ---
         attack_score = 0.0
@@ -152,6 +156,7 @@ class SecurityPipeline:
             pii_entities_found=found_entities,
             approval_id=approval_id,
             model_breakdown=full_score_breakdown,
+            execution_result=None,
             interception_details={
                 "intercepted": intercept_res.get("intercepted", False),
                 "status": intercept_res.get("status", "PASS"),
@@ -167,7 +172,11 @@ class SecurityPipeline:
                 "anomaly_detected": len(anomaly_threats) > 0,
                 "metrics": anomaly_result.get("metrics", {})
             },
-            parameter_diffs=intercept_res.get("parameter_diffs", {})
+            parameter_diffs=intercept_res.get("parameter_diffs", {}),
+            context_extraction=context_extraction,
+            classification=classification,
+            reasoning=reasoning,
+            recommended_action=recommended_action
         )
 
 security_pipeline = SecurityPipeline()

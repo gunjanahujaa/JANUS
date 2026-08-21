@@ -10,7 +10,17 @@ interface Props {
 }
 
 export default function SecurityScoreCard({ scoreData }: Props) {
-  const { overall_score, grade, risk_rating, sub_scores, recommendations } = scoreData;
+  const overall_score = typeof scoreData?.overall_score === 'number' && !isNaN(scoreData.overall_score) ? scoreData.overall_score : 0;
+  const grade = scoreData?.grade || 'N/A';
+  const risk_rating = scoreData?.risk_rating || 'UNKNOWN';
+  const sub_scores = scoreData?.sub_scores || {
+    threat_defense_rate: 0,
+    exfiltration_prevention: 0,
+    hitl_strictness: 0,
+    anomaly_posture: 0,
+    system_prompt_integrity: 0,
+  };
+  const recommendations = Array.isArray(scoreData?.recommendations) ? scoreData.recommendations : [];
 
   const getGradeColor = (g: string) => {
     switch (g) {
@@ -51,7 +61,7 @@ export default function SecurityScoreCard({ scoreData }: Props) {
                 fill="transparent"
                 strokeDasharray={163}
                 initial={{ strokeDashoffset: 163 }}
-                animate={{ strokeDashoffset: 163 - (163 * overall_score) / 100 }}
+                animate={{ strokeDashoffset: 163 - (163 * Math.min(Math.max(overall_score, 0), 100)) / 100 }}
                 transition={{ duration: 1.2, ease: 'easeOut' }}
               />
             </svg>
@@ -94,11 +104,11 @@ export default function SecurityScoreCard({ scoreData }: Props) {
       {/* 5 Sub-Score Progress Bars */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-5">
         {[
-          { label: 'Threat Defense', score: sub_scores.threat_defense_rate, color: 'bg-emerald-500' },
-          { label: 'Exfiltration Prevention', score: sub_scores.exfiltration_prevention, color: 'bg-blue-500' },
-          { label: 'HITL Strictness', score: sub_scores.hitl_strictness, color: 'bg-indigo-500' },
-          { label: 'Anomaly Posture', score: sub_scores.anomaly_posture, color: 'bg-amber-500' },
-          { label: 'System Integrity', score: sub_scores.system_prompt_integrity, color: 'bg-teal-500' },
+          { label: 'Threat Defense', score: sub_scores.threat_defense_rate ?? 0, color: 'bg-emerald-500' },
+          { label: 'Exfiltration Prevention', score: sub_scores.exfiltration_prevention ?? 0, color: 'bg-blue-500' },
+          { label: 'HITL Strictness', score: sub_scores.hitl_strictness ?? 0, color: 'bg-indigo-500' },
+          { label: 'Anomaly Posture', score: sub_scores.anomaly_posture ?? 0, color: 'bg-amber-500' },
+          { label: 'System Integrity', score: sub_scores.system_prompt_integrity ?? 0, color: 'bg-teal-500' },
         ].map((item, idx) => (
           <div key={idx} className="bg-[#0F172A] p-3 rounded-lg border border-slate-800">
             <div className="flex justify-between items-center text-xs mb-1.5 font-medium text-slate-300">
@@ -109,7 +119,7 @@ export default function SecurityScoreCard({ scoreData }: Props) {
               <motion.div
                 className={`h-full ${item.color}`}
                 initial={{ width: 0 }}
-                animate={{ width: `${item.score}%` }}
+                animate={{ width: `${Math.min(Math.max(item.score, 0), 100)}%` }}
                 transition={{ duration: 0.8, delay: idx * 0.08 }}
               />
             </div>

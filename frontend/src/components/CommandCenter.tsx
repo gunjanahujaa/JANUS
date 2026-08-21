@@ -3,8 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Activity, ShieldCheck, Clock, ShieldX, TrendingUp, RefreshCw,
-  Filter, Terminal, ChevronRight, User, AlertCircle, Shield, CheckCircle2, Sliders, ArrowUpRight
+  Activity, ShieldCheck, Clock, ShieldX, RefreshCw,
+  Filter, Terminal, User, AlertCircle, Shield
 } from 'lucide-react';
 import { DashboardStats, SecurityEvent, SecurityPostureScore, AgentTrace, fetchSecurityScore, fetchTraces } from '@/lib/api';
 import AnalyticsCharts from './AnalyticsCharts';
@@ -34,12 +34,14 @@ export default function CommandCenter({ stats, events, onRefresh }: CommandCente
       .catch(() => {});
   }, [events]);
 
-  const filteredEvents = events.filter((e) => {
+  const safeEvents = Array.isArray(events) ? events : [];
+
+  const filteredEvents = safeEvents.filter((e) => {
     if (filter === 'ALL') return true;
-    return e.decision === filter;
+    return e?.decision === filter;
   });
 
-  const getDecisionBadge = (decision: string) => {
+  const getDecisionBadge = (decision?: string) => {
     switch (decision) {
       case 'ALLOW':
         return (
@@ -64,12 +66,17 @@ export default function CommandCenter({ stats, events, onRefresh }: CommandCente
     }
   };
 
-  const getRiskColor = (score: number) => {
+  const getRiskColor = (s?: number) => {
+    const score = typeof s === 'number' && !isNaN(s) ? s : 0;
     if (score >= 75) return '#EF4444';
     if (score >= 50) return '#F59E0B';
     if (score >= 25) return '#EAB308';
     return '#22C55E';
   };
+
+  const avgRiskIndex = typeof stats?.average_risk_score === 'number' && !isNaN(stats.average_risk_score)
+    ? stats.average_risk_score
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -111,7 +118,7 @@ export default function CommandCenter({ stats, events, onRefresh }: CommandCente
           <div className="mt-3 flex items-baseline justify-between">
             <div>
               <div className="text-3xl font-bold text-slate-100">
-                {scoreData ? `${scoreData.overall_score}/100` : '94/100'}
+                {scoreData ? `${scoreData.overall_score ?? 0}/100` : '94/100'}
               </div>
               <div className="text-[11px] text-emerald-400 font-medium mt-1 flex items-center gap-1">
                 <span className="font-semibold">Grade {scoreData?.grade || 'A+'}</span> · {scoreData?.risk_rating || 'LOW RISK'}
@@ -129,7 +136,7 @@ export default function CommandCenter({ stats, events, onRefresh }: CommandCente
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-3xl font-bold text-rose-400">{stats.blocked_count || 0}</div>
+            <div className="text-3xl font-bold text-rose-400">{stats?.blocked_count ?? 0}</div>
             <div className="text-[11px] text-slate-400 font-medium mt-1">Exploit payloads neutralized</div>
           </div>
         </div>
@@ -143,7 +150,7 @@ export default function CommandCenter({ stats, events, onRefresh }: CommandCente
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-3xl font-bold text-amber-400">{stats.review_count || 0}</div>
+            <div className="text-3xl font-bold text-amber-400">{stats?.review_count ?? 0}</div>
             <div className="text-[11px] text-slate-400 font-medium mt-1">Held for HITL SOC sign-off</div>
           </div>
         </div>
@@ -172,12 +179,12 @@ export default function CommandCenter({ stats, events, onRefresh }: CommandCente
           <Network3D />
         </div>
         <div className="lg:col-span-3">
-          <AnalyticsCharts events={events} />
+          <AnalyticsCharts events={safeEvents} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <BehavioralAnomalyWidget threats={events.flatMap((e) => e.threats_json || [])} />
+        <BehavioralAnomalyWidget threats={safeEvents.flatMap((e) => Array.isArray(e?.threats_json) ? e.threats_json : [])} />
         <ExfiltrationRadar />
       </div>
 
@@ -221,21 +228,21 @@ export default function CommandCenter({ stats, events, onRefresh }: CommandCente
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <AnimatePresence>
               {filteredEvents.map((evt, idx) => {
-                const score = evt.risk_score || 0;
+                const score = typeof evt?.risk_score === 'number' && !isNaN(evt.risk_score) ? evt.risk_score : 0;
                 const col = getRiskColor(score);
 
                 return (
                   <motion.div
-                    key={evt.id || idx}
+                    key={evt?.id || idx}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.15, delay: idx * 0.02 }}
                     className="bg-[#111827] border border-slate-800 hover:border-slate-700/80 rounded-xl p-4 flex flex-col justify-between gap-3 shadow-sm transition-colors"
                   >
                     <div className="flex items-center justify-between">
-                      {getDecisionBadge(evt.decision)}
+                      {getDecisionBadge(evt?.decision)}
                       <span className="text-[10px] font-mono text-slate-400">
-                        #{(evt.request_id || evt.id || '').slice(-8)}
+                        #{(evt?.request_id || evt?.id || '').slice(-8)}
                       </span>
                       <span className="text-xs font-mono font-semibold" style={{ color: col }}>
                         {score.toFixed(0)}/100
@@ -252,18 +259,18 @@ export default function CommandCenter({ stats, events, onRefresh }: CommandCente
 
                     {/* Prompt Box */}
                     <div className="bg-[#0F172A] border border-slate-800/80 rounded-lg p-3 text-xs text-slate-300 font-mono line-clamp-3 leading-relaxed">
-                      "{evt.prompt}"
+                      "{evt?.prompt || ''}"
                     </div>
 
                     <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/60">
                       <span className="flex items-center gap-1 text-slate-300">
                         <User className="w-3 h-3 text-slate-400" />
-                        {evt.user_id || 'anonymous'}
-                        {evt.target_tool && (
+                        {evt?.user_id || 'anonymous'}
+                        {evt?.target_tool && (
                           <span className="font-mono text-blue-400 ml-1">· {evt.target_tool}</span>
                         )}
                       </span>
-                      <span>{evt.created_at ? new Date(evt.created_at).toLocaleTimeString() : ''}</span>
+                      <span>{evt?.created_at ? new Date(evt.created_at).toLocaleTimeString() : ''}</span>
                     </div>
                   </motion.div>
                 );

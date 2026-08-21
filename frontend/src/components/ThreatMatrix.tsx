@@ -1,14 +1,33 @@
 "use client";
 
-import React, { useState } from 'react';
-import { ShieldAlert, Shield, Lock, Wrench, AlertOctagon, Search, Filter, ChevronDown, ChevronRight, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ShieldAlert, Shield, Lock, Wrench, AlertOctagon, Search, Filter, ChevronDown, ChevronRight, CheckCircle2, RefreshCw } from 'lucide-react';
+import { fetchRules, RuleItem } from '@/lib/api';
 
 export default function ThreatMatrix() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'ALL' | 'INJECTION' | 'JAILBREAK' | 'PII' | 'TOOL'>('ALL');
   const [expandedRule, setExpandedRule] = useState<string | null>(null);
+  const [backendRules, setBackendRules] = useState<RuleItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
 
-  const policyCategories = [
+  useEffect(() => {
+    setLoading(true);
+    fetchRules()
+      .then((rules) => {
+        if (Array.isArray(rules)) {
+          setBackendRules(rules);
+        }
+      })
+      .catch((err) => {
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn('[ThreatMatrix] Using default local policy registry:', err);
+        }
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const defaultCategories = [
     {
       id: 'INJECTION',
       title: 'Prompt Injection Defenses',
@@ -130,6 +149,25 @@ export default function ThreatMatrix() {
       ]
     }
   ];
+
+  // Merge backend rules if available
+  const policyCategories = defaultCategories.map((cat) => {
+    const matchingBackendRules = backendRules.filter((r) => r.category?.toUpperCase() === cat.id);
+    if (matchingBackendRules.length > 0) {
+      const mergedRules = matchingBackendRules.map((br) => ({
+        id: br.code || br.id,
+        name: br.description || br.code,
+        severity: br.severity || 'HIGH',
+        action: br.action || 'BLOCK',
+        status: br.active !== false ? 'ACTIVE' : 'INACTIVE',
+        description: br.description,
+        pattern: br.pattern || '(?i)rule_pattern',
+        lastTriggered: br.created_at ? new Date(br.created_at).toLocaleTimeString() : 'Active',
+      }));
+      return { ...cat, rules: mergedRules };
+    }
+    return cat;
+  });
 
   const filteredCategories = policyCategories.filter((cat) => {
     if (selectedCategory !== 'ALL' && cat.id !== selectedCategory) return false;
