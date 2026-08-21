@@ -20,8 +20,9 @@ class SecurityService:
             target_tool=req.target_tool
         )
 
-        # If decision is REVIEW, persist pending approval record
-        if response.decision == "REVIEW" and response.approval_id:
+        # LAYER 6 — HUMAN REVIEW ENGINE
+        # Only queue high-risk requests (risk_score > 70 or decision is REVIEW/BLOCK)
+        if (response.risk_score > 70.0 or response.decision in ("REVIEW", "BLOCK")) and response.approval_id:
             await ApprovalRepository.create_approval(
                 session=session,
                 resp=response,

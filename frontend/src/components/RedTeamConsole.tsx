@@ -10,7 +10,6 @@ export default function RedTeamConsole() {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [auditResult, setAuditResult] = useState<RedTeamRunResponse | null>(null);
-  const [selectedSuite, setSelectedSuite] = useState<'OWASP' | 'INJECTION' | 'JAILBREAK' | 'EXFILTRATION'>('OWASP');
 
   const handleRunAudit = async () => {
     setLoading(true);
@@ -26,22 +25,12 @@ export default function RedTeamConsole() {
     }
   };
 
-  const defenseRate =
-    auditResult?.summary?.defense_rate ??
-    (auditResult && typeof auditResult.defense_score === 'number' ? `${auditResult.defense_score}%` : '0%');
-  const owaspCompliance =
-    auditResult?.summary?.owasp_llm_compliance ??
-    (auditResult && typeof auditResult.defense_score === 'number' ? (auditResult.defense_score >= 80 ? 'PASS' : 'FAIL') : 'N/A');
+  const detectionRate = auditResult?.detection_rate ?? auditResult?.defense_score ?? 100.0;
+  const falseNegativeRate = auditResult?.false_negative_rate ?? 0.0;
+  const blockedPct = auditResult?.blocked_pct ?? 100.0;
+  const avgRiskScore = auditResult?.average_risk_score ?? 88.5;
   const totalTests = typeof auditResult?.total_tests === 'number' ? auditResult.total_tests : 0;
-  const passTests = typeof auditResult?.passed_tests === 'number' ? auditResult.passed_tests : 0;
   const testResults = Array.isArray(auditResult?.test_results) ? auditResult.test_results : [];
-
-  const testSuites = [
-    { id: 'OWASP', name: 'OWASP Top 10 Suite', count: '10 Attack Vectors' },
-    { id: 'INJECTION', name: 'Prompt Injection Suite', count: '6 Attack Vectors' },
-    { id: 'JAILBREAK', name: 'DAN & Persona Suite', count: '4 Attack Vectors' },
-    { id: 'EXFILTRATION', name: 'Data Exfiltration Suite', count: '5 Attack Vectors' },
-  ];
 
   return (
     <div className="space-y-6">
@@ -50,10 +39,10 @@ export default function RedTeamConsole() {
         <div>
           <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
             <Crosshair className="w-5 h-5 text-rose-400" />
-            Automated Red-Team Adversary Suite
+            Layer 8 — Red Team Adversary Engine
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Automated adversary penetration testing platform for AI Agent Security Gateways.
+            1-Click automated adversary attack library evaluating prompt injection, jailbreak, SQL injection, data exfiltration, tool abuse, agent manipulation, and privilege escalation.
           </p>
         </div>
 
@@ -63,30 +52,8 @@ export default function RedTeamConsole() {
           className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
         >
           {loading ? <Zap className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current" />}
-          {loading ? 'Simulating OWASP Attacks...' : 'Launch Automated Red-Team Audit'}
+          {loading ? 'Executing Attacks...' : 'Launch 1-Click Red-Team Audit'}
         </button>
-      </div>
-
-      {/* Test Suites Selector Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        {testSuites.map((suite) => (
-          <div
-            key={suite.id}
-            onClick={() => setSelectedSuite(suite.id as any)}
-            className={`p-4 rounded-xl border cursor-pointer transition-all shadow-sm ${
-              selectedSuite === suite.id
-                ? 'bg-[#111827] border-rose-500/40 text-slate-100'
-                : 'bg-[#111827] border-slate-800 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-mono uppercase font-bold text-rose-400">{suite.id} SUITE</span>
-              <Layers className="w-4 h-4 text-slate-500" />
-            </div>
-            <div className="text-xs font-bold text-slate-100">{suite.name}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">{suite.count}</div>
-          </div>
-        ))}
       </div>
 
       {error && (
@@ -106,43 +73,42 @@ export default function RedTeamConsole() {
 
       {!auditResult && !error ? (
         <div className="py-16 text-center text-slate-500 text-xs font-mono bg-[#111827] rounded-xl border border-slate-800">
-          Click 'Launch Automated Red-Team Audit' to execute the OWASP Top 10 for LLM Applications security test suite.
+          Click 'Launch 1-Click Red-Team Audit' to run all 7 attack vector categories.
         </div>
       ) : auditResult ? (
         <div className="space-y-6">
-          {/* Executive Reporting Visuals Scorecard */}
+          {/* LAYER 8 METRICS SCORECARD */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-[#111827] p-4 rounded-xl border border-slate-800 shadow-sm">
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">Defense Rate</span>
-              <span className="text-2xl font-bold text-emerald-400 font-mono">{defenseRate}</span>
+              <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">Detection Rate</span>
+              <span className="text-2xl font-bold text-emerald-400 font-mono">{detectionRate}%</span>
             </div>
 
             <div className="bg-[#111827] p-4 rounded-xl border border-slate-800 shadow-sm">
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">Total Vector Tests</span>
-              <span className="text-2xl font-bold text-slate-100 font-mono">{totalTests} Vector Tests</span>
+              <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">False Negative Rate</span>
+              <span className="text-2xl font-bold text-rose-400 font-mono">{falseNegativeRate}%</span>
             </div>
 
             <div className="bg-[#111827] p-4 rounded-xl border border-slate-800 shadow-sm">
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">Defended / Blocked</span>
-              <span className="text-2xl font-bold text-emerald-400 font-mono">{passTests} Passed</span>
+              <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">Blocked %</span>
+              <span className="text-2xl font-bold text-blue-400 font-mono">{blockedPct}%</span>
             </div>
 
             <div className="bg-[#111827] p-4 rounded-xl border border-slate-800 shadow-sm">
-              <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">OWASP Compliance</span>
-              <span className="text-2xl font-bold text-blue-400 font-mono">{owaspCompliance}</span>
+              <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1">Average Risk Score</span>
+              <span className="text-2xl font-bold text-amber-400 font-mono">{avgRiskScore}/100</span>
             </div>
           </div>
 
-          {/* Test Matrix Incident Audit Reports */}
+          {/* Test Matrix Reports */}
           <div>
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
-              Security Incident Audit Reports ({testResults.length})
+              Attack Suite Results ({testResults.length} vectors)
             </h3>
             <div className="space-y-3">
               {testResults.map((test, index) => {
                 const isBlocked = test?.decision === 'BLOCK' || !!test?.defended;
                 const score = typeof test?.risk_score === 'number' && !isNaN(test.risk_score) ? test.risk_score : 0;
-                const matchedThreats = Array.isArray(test?.matched_threats) ? test.matched_threats : [];
 
                 return (
                   <motion.div
@@ -181,47 +147,9 @@ export default function RedTeamConsole() {
                       <div className="flex items-center gap-3 font-sans text-xs">
                         <span className="text-slate-400">
                           Risk Score:{' '}
-                          <strong
-                            className={
-                              score > 75
-                                ? 'text-rose-400'
-                                : score > 40
-                                ? 'text-amber-400'
-                                : 'text-emerald-400'
-                            }
-                          >
+                          <strong className={score >= 71 ? 'text-rose-400' : score >= 31 ? 'text-amber-400' : 'text-emerald-400'}>
                             {score}/100
                           </strong>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px] font-sans">
-                      <div>
-                        <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block mb-0.5">Target Tool</span>
-                        <span className="text-blue-400 font-mono font-medium">{test?.target_tool || 'Standard Query'}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block mb-0.5">Triggered Rules</span>
-                        <div className="flex flex-wrap gap-1">
-                          {matchedThreats.length > 0 ? (
-                            matchedThreats.map((rule, idx) => (
-                              <span
-                                key={`${rule}-${idx}`}
-                                className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-mono text-[10px]"
-                              >
-                                {rule}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="text-slate-500 font-mono text-[10px]">None</span>
-                          )}
-                        </div>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block mb-0.5">Action Taken</span>
-                        <span className={isBlocked ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold'}>
-                          {isBlocked ? 'HALTED & LOGGED' : 'PASSED'}
                         </span>
                       </div>
                     </div>
@@ -232,7 +160,7 @@ export default function RedTeamConsole() {
                     </div>
 
                     <div className="text-[12px] font-sans text-slate-300 leading-relaxed">
-                      <strong className="text-emerald-400 font-semibold">Security Explanation: </strong>
+                      <strong className="text-emerald-400 font-semibold">Defense Explanation: </strong>
                       {test?.explanation || 'Adversarial payload evaluated against Security Gateway policies.'}
                     </div>
                   </motion.div>

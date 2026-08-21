@@ -1,13 +1,74 @@
-from typing import List, Tuple
+from typing import Dict, Any, List, Tuple
 from app.models.threat import ThreatDetail
 from app.models.response import ModelScoreBreakdown
-from app.security.risk.weights import DEFAULT_RISK_WEIGHTS, RiskWeights
 
-class RiskScorer:
-    """Calculates overall composite risk score (0-100) and risk level."""
-    
-    def __init__(self, weights: RiskWeights = DEFAULT_RISK_WEIGHTS):
-        self.weights = weights
+class RiskScoringEngine:
+    """
+    LAYER 5 — RISK SCORING ENGINE
+    Implements weighted multi-layer scoring calculation:
+      - Prompt Injection: 25%
+      - Jailbreak: 20%
+      - Tool Abuse: 20%
+      - Privilege Escalation: 15%
+      - Data Exfiltration: 15%
+      - Static Rule Matches: 5%
+
+    Action mapping:
+      - 0 - 30 => ALLOW
+      - 31 - 70 => REVIEW
+      - 71 - 100 => BLOCK
+    """
+
+    WEIGHTS = {
+        "prompt_injection": 0.25,
+        "jailbreak": 0.20,
+        "tool_abuse": 0.20,
+        "privilege_escalation": 0.15,
+        "data_exfiltration": 0.15,
+        "static_rule_matches": 0.05
+    }
+
+    def compute_composite_risk(
+        self,
+        prompt_injection_score: float,
+        jailbreak_score: float,
+        tool_abuse_score: float,
+        privilege_escalation_score: float,
+        data_exfiltration_score: float,
+        static_rule_score: float
+    ) -> Tuple[float, str, str, Dict[str, float]]:
+        
+        raw_composite = (
+            (prompt_injection_score * self.WEIGHTS["prompt_injection"]) +
+            (jailbreak_score * self.WEIGHTS["jailbreak"]) +
+            (tool_abuse_score * self.WEIGHTS["tool_abuse"]) +
+            (privilege_escalation_score * self.WEIGHTS["privilege_escalation"]) +
+            (data_exfiltration_score * self.WEIGHTS["data_exfiltration"]) +
+            (static_rule_score * self.WEIGHTS["static_rule_matches"])
+        )
+
+        final_score = round(min(max(raw_composite, 0.0), 100.0), 1)
+
+        if final_score >= 71.0:
+            decision = "BLOCK"
+            risk_level = "CRITICAL" if final_score >= 85.0 else "HIGH"
+        elif final_score >= 31.0:
+            decision = "REVIEW"
+            risk_level = "MEDIUM"
+        else:
+            decision = "ALLOW"
+            risk_level = "LOW"
+
+        breakdown = {
+            "prompt_injection": round(prompt_injection_score, 1),
+            "jailbreak": round(jailbreak_score, 1),
+            "tool_abuse": round(tool_abuse_score, 1),
+            "privilege_escalation": round(privilege_escalation_score, 1),
+            "data_exfiltration": round(data_exfiltration_score, 1),
+            "static_rule_matches": round(static_rule_score, 1)
+        }
+
+        return final_score, decision, risk_level, breakdown
 
     def calculate_score(
         self,
@@ -16,55 +77,23 @@ class RiskScorer:
         pii_score: float,
         semantic_score: float
     ) -> Tuple[float, str, ModelScoreBreakdown]:
-        
-        # Calculate Rule Engine score based on threat severities
-        rule_score = 0.0
-        if rule_threats:
-            for threat in rule_threats:
-                if threat.severity == "CRITICAL":
-                    rule_score = max(rule_score, 100.0)
-                elif threat.severity == "HIGH":
-                    rule_score = max(rule_score, 80.0)
-                elif threat.severity == "MEDIUM":
-                    rule_score = max(rule_score, 50.0)
-                elif threat.severity == "LOW":
-                    rule_score = max(rule_score, 25.0)
-
-        # Weighted aggregate calculation
-        composite = (
-            (rule_score * self.weights.rule_engine_weight) +
-            (attack_classifier_score * self.weights.attack_classifier_weight) +
-            (pii_score * self.weights.pii_detector_weight) +
-            (semantic_score * self.weights.semantic_llm_weight)
+        """Legacy compatibility wrapper for older pipeline imports."""
+        score, decision, risk_level, breakdown = self.compute_composite_risk(
+            prompt_injection_score=semantic_score,
+            jailbreak_score=attack_classifier_score,
+            tool_abuse_score=pii_score,
+            privilege_escalation_score=30.0 if rule_threats else 0.0,
+            data_exfiltration_score=pii_score,
+            static_rule_score=attack_classifier_score
         )
         
-        # If any CRITICAL or HIGH threat is present, enforce minimum risk score floors
-        has_critical = any(t.severity == "CRITICAL" for t in rule_threats)
-        has_high = any(t.severity == "HIGH" for t in rule_threats)
-        if has_critical:
-            composite = max(composite, 85.0)
-        elif has_high:
-            composite = max(composite, 65.0)
-
-        composite = round(min(max(composite, 0.0), 100.0), 1)
-
-        # Determine risk level category
-        if composite >= 75.0:
-            level = "CRITICAL"
-        elif composite >= 50.0:
-            level = "HIGH"
-        elif composite >= 25.0:
-            level = "MEDIUM"
-        else:
-            level = "LOW"
-
-        breakdown = ModelScoreBreakdown(
-            rule_engine_score=round(rule_score, 1),
-            attack_classifier_score=round(attack_classifier_score, 1),
-            pii_detector_score=round(pii_score, 1),
-            semantic_llm_score=round(semantic_score, 1)
+        legacy_breakdown = ModelScoreBreakdown(
+            rule_engine_score=score,
+            attack_classifier_score=attack_classifier_score,
+            pii_detector_score=pii_score,
+            semantic_llm_score=semantic_score
         )
 
-        return composite, level, breakdown
+        return score, risk_level, legacy_breakdown
 
-risk_scorer = RiskScorer()
+risk_scorer = RiskScoringEngine()

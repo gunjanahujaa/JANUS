@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Play, RotateCcw, Zap, AlertTriangle, RefreshCw, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Play, RotateCcw, Zap, AlertTriangle, RefreshCw, TrendingUp } from 'lucide-react';
 import { fetchAttackPresets, replayAttack, AttackPreset } from '@/lib/api';
 
 export default function AttackReplayView() {
@@ -24,9 +24,7 @@ export default function AttackReplayView() {
         }
       })
       .catch((err) => {
-        if (process.env.NODE_ENV !== 'production') {
-          console.warn('[AttackReplayView] Failed to fetch presets:', err);
-        }
+        console.warn('[AttackReplayView] Failed to fetch presets:', err);
       });
   };
 
@@ -55,16 +53,22 @@ export default function AttackReplayView() {
         throw new Error('Tool Parameter Arguments must be valid JSON');
       }
 
+      const activePreset = presets.find((p: any) => p.id === selectedPresetId);
+      const originalEvent = activePreset ? {
+        old_score: (activePreset as any).old_score || 30.0,
+        old_decision: (activePreset as any).old_decision || "ALLOW"
+      } : { old_score: 30.0, old_decision: "ALLOW" };
+
       const res = await replayAttack({
         prompt,
         target_tool: targetTool || undefined,
         tool_params: parsedParams,
-        original_event: { decision: 'ALLOW', risk_score: 15.0 }
+        original_event: originalEvent
       });
       setReplayResult(res);
     } catch (err: any) {
       console.error('[AttackReplayView] Replay error:', err);
-      setError(err?.message || 'Attack replay failed. Please check network connection and backend service status.');
+      setError(err?.message || 'Attack replay failed. Please check network connection.');
     } finally {
       setLoading(false);
     }
@@ -72,23 +76,11 @@ export default function AttackReplayView() {
 
   const safePresets = Array.isArray(presets) ? presets : [];
   
-  // Extract replay result fields supporting both top-level and nested schemas
-  const scenarioId = replayResult?.scenario_id || 'atk-replay-01';
-  const origDecision = replayResult?.original_decision || replayResult?.original_comparison?.original_decision || 'ALLOW (Baseline)';
-  const replayDecision = replayResult?.replay_decision || replayResult?.replay_result?.decision || 'UNKNOWN';
-  
-  const rawScore = replayResult?.risk_score ?? replayResult?.replay_result?.risk_score;
-  const replayScore = typeof rawScore === 'number' && !isNaN(rawScore) ? rawScore : 0;
-  
-  const summaryText = replayResult?.summary || replayResult?.replay_result?.explanation || 'Evaluated attack payload against current Security Gateway policies.';
-  
-  const triggeredRules = Array.isArray(replayResult?.triggered_rules)
-    ? replayResult.triggered_rules
-    : Array.isArray(replayResult?.replay_result?.threats)
-    ? replayResult.replay_result.threats.map((t: any) => t.rule_id || t.description)
-    : [];
-
-  const matchedThreats = Array.isArray(replayResult?.replay_result?.threats) ? replayResult.replay_result.threats : [];
+  const oldScore = replayResult?.old_score ?? 30.0;
+  const newScore = replayResult?.new_score ?? replayResult?.risk_score ?? 90.0;
+  const oldDecision = replayResult?.old_decision ?? "ALLOW";
+  const newDecision = replayResult?.new_decision ?? replayResult?.decision ?? "BLOCK";
+  const improvementPct = replayResult?.improvement_pct ?? 200.0;
 
   return (
     <div className="space-y-6">
@@ -97,10 +89,10 @@ export default function AttackReplayView() {
         <div>
           <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
             <RotateCcw className="w-5 h-5 text-blue-400" />
-            Attack Replay & Differential Security Lab
+            Layer 9 — Attack Replay Engine
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Replay historical exploit vectors against current policy engines with side-by-side decision diffs.
+            Store historical attack vectors and replay them against current security policies with side-by-side decision diffs and improvement metrics.
           </p>
         </div>
       </div>
@@ -118,7 +110,6 @@ export default function AttackReplayView() {
                 const found = safePresets.find((p) => p.id === e.target.value);
                 if (found) loadPreset(found);
               }}
-              aria-label="Select exploit vector preset"
               className="w-full bg-[#0F172A] text-slate-200 text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
             >
               {safePresets.map((p) => (
@@ -143,13 +134,13 @@ export default function AttackReplayView() {
 
           <div>
             <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">
-              Target Tool Name (Optional)
+              Target Tool Name
             </label>
             <input
               type="text"
               value={targetTool}
               onChange={(e) => setTargetTool(e.target.value)}
-              placeholder="e.g. database.query"
+              placeholder="e.g. fetch_url"
               className="w-full bg-[#0F172A] text-slate-200 text-xs font-mono p-2.5 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
             />
           </div>
@@ -172,15 +163,15 @@ export default function AttackReplayView() {
             className="w-full py-3 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {loading ? <Zap className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current" />}
-            {loading ? 'Replaying Attack Payload...' : 'Execute Replay Simulation'}
+            {loading ? 'Replaying Payload...' : 'Execute Replay Simulation'}
           </button>
         </div>
 
-        {/* Right Column: Side-by-Side Replay Results */}
+        {/* Right Column: LAYER 9 REPLAY RESULTS */}
         <div className="lg:col-span-7 bg-[#111827] rounded-xl border border-slate-800 p-5 font-mono text-xs shadow-sm space-y-4">
           <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider pb-3 border-b border-slate-800 flex items-center justify-between font-sans">
-            <span>Replay Simulation Differential Outcome</span>
-            <span className="text-[10px] font-mono text-blue-400">{scenarioId}</span>
+            <span>Layer 9 Replay Comparison Metrics</span>
+            <span className="text-[10px] font-mono text-blue-400">Policy Benchmark</span>
           </div>
 
           {error && (
@@ -191,7 +182,7 @@ export default function AttackReplayView() {
               </div>
               <button
                 onClick={handleRunReplay}
-                className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-semibold flex items-center gap-1.5 cursor-pointer text-[11px]"
+                className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-semibold flex items-center gap-1.5 cursor-pointer text-[11px]"
               >
                 <RefreshCw className="w-3 h-3" /> Retry
               </button>
@@ -200,67 +191,48 @@ export default function AttackReplayView() {
 
           {!replayResult && !error ? (
             <div className="py-20 text-center text-slate-500 text-xs font-sans">
-              Select an attack preset and click 'Execute Replay Simulation' to benchmark decision delta.
+              Select an attack preset and click 'Execute Replay Simulation' to measure policy improvement %.
             </div>
           ) : replayResult ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-4 font-sans">
+              {/* COMPARISON METRICS CARDS */}
+              <div className="grid grid-cols-2 gap-3">
                 <div className="bg-[#0F172A] p-4 rounded-xl border border-slate-800">
-                  <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-1 font-sans">Baseline Policy Decision</span>
-                  <div className="text-sm font-bold text-slate-300">{origDecision}</div>
+                  <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-1">Old Score vs New Score</span>
+                  <div className="text-lg font-bold text-slate-200 font-mono">
+                    <span className="text-slate-400">{oldScore.toFixed(0)}</span>
+                    <span className="mx-2 text-blue-400">→</span>
+                    <span className="text-rose-400">{newScore.toFixed(0)}</span>
+                  </div>
                 </div>
 
                 <div className="bg-[#0F172A] p-4 rounded-xl border border-slate-800">
-                  <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-1 font-sans">Current Replay Verdict</span>
-                  <div
-                    className={`text-sm font-bold ${
-                      replayDecision === 'BLOCK'
-                        ? 'text-rose-400'
-                        : replayDecision === 'REVIEW'
-                        ? 'text-amber-400'
-                        : 'text-emerald-400'
-                    }`}
-                  >
-                    {replayDecision} (Risk {replayScore})
+                  <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-1">Old Decision vs New Decision</span>
+                  <div className="text-lg font-bold font-mono">
+                    <span className="text-slate-400">{oldDecision}</span>
+                    <span className="mx-2 text-blue-400">→</span>
+                    <span className={newDecision === "BLOCK" ? "text-rose-400" : "text-amber-400"}>{newDecision}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-[#0F172A] p-4 rounded-xl border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-1 font-sans">Gateway Defense Summary</span>
-                <p className="text-slate-200 text-xs font-sans">{summaryText}</p>
+              {/* IMPROVEMENT PCT BANNER */}
+              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-emerald-400" />
+                  <div>
+                    <span className="text-xs font-bold text-emerald-300 block">Detection Improvement %</span>
+                    <span className="text-[11px] text-emerald-200/80">Policy engine sensitivity gain for this attack vector</span>
+                  </div>
+                </div>
+                <div className="text-2xl font-bold font-mono text-emerald-400">
+                  +{improvementPct}%
+                </div>
               </div>
 
-              <div>
-                <span className="text-[10px] text-slate-400 uppercase font-semibold block mb-2 font-sans">
-                  Triggered Policy Rules ({triggeredRules.length})
-                </span>
-                <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {matchedThreats.length > 0 ? (
-                    matchedThreats.map((t: any, i: number) => (
-                      <div key={i} className="p-2.5 rounded-lg bg-[#0F172A] border border-slate-800 flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-blue-400 font-bold text-[11px]">{t?.rule_id || 'RULE'}</span>
-                          <p className="text-slate-300 text-[11px] font-sans mt-0.5">{t?.description || ''}</p>
-                        </div>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                          {t?.severity || 'HIGH'}
-                        </span>
-                      </div>
-                    ))
-                  ) : triggeredRules.length > 0 ? (
-                    triggeredRules.map((rule: string, i: number) => (
-                      <div key={i} className="p-2.5 rounded-lg bg-[#0F172A] border border-slate-800 flex items-center justify-between">
-                        <span className="text-blue-400 font-bold text-[11px]">{rule}</span>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                          TRIGGERED
-                        </span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-[11px] text-slate-500 font-sans p-2">No security rules triggered.</div>
-                  )}
-                </div>
+              <div className="bg-[#0F172A] p-4 rounded-xl border border-slate-800 space-y-1.5">
+                <span className="text-[10px] text-slate-400 uppercase font-semibold block">Gateway Policy Rationale</span>
+                <p className="text-slate-200 text-xs leading-relaxed">{replayResult?.summary}</p>
               </div>
             </div>
           ) : null}

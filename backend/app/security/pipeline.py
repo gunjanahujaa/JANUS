@@ -1,23 +1,22 @@
 import uuid
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from app.models.request import SecurityAnalysisRequest
 from app.models.response import SecurityAnalysisResponse, ModelScoreBreakdown
 from app.models.threat import ThreatDetail
-from app.security.rules.prompt_injection import analyze_prompt_injection
-from app.security.rules.jailbreak import analyze_jailbreak
-from app.security.rules.tool_rules import analyze_tool_call_policy, analyze_prompt_destructive_intent
+from app.security.detectors.static_detector import static_detector
 from app.security.detectors.llm_detector import llm_detector
+from app.security.detectors.tool_analyzer import tool_analyzer
+from app.security.detectors.exfiltration_detector import exfiltration_detector
 from app.security.detectors.pii_detector import pii_detector
 from app.security.detectors.anomaly_detector import anomaly_detector
-from app.security.detectors.exfiltration_detector import exfiltration_detector
 from app.security.tool_interception import tool_interceptor
 from app.security.risk.scorer import risk_scorer
-from app.security.policy.engine import policy_engine
 
 class SecurityPipeline:
     """
-    Master Security Pipeline orchestrating Rule Engine, LLM Classifier,
-    PII Detector, Anomaly Detector, Data Exfiltration Detector, Tool-Call Interceptor, Risk Scorer, and Policy Engine.
+    JANUS 10-Layer AI Security Gateway Master Pipeline.
+    Orchestrates Static Pre-filtering, Context-Aware Gemini Analysis, Tool Security Analysis,
+    Data Exfiltration Detection, Weighted Risk Scoring, Human Review Queueing, and Explainable AI.
     """
 
     async def process_request(self, req: SecurityAnalysisRequest) -> SecurityAnalysisResponse:
@@ -27,55 +26,53 @@ class SecurityPipeline:
         tool_params = req.tool_params or {}
         user_id = req.user_id or "anonymous"
 
-        # --- STEP 1: RULE ENGINE ---
-        rule_threats: List[ThreatDetail] = []
-        rule_threats.extend(analyze_prompt_injection(prompt))
-        rule_threats.extend(analyze_jailbreak(prompt))
-        rule_threats.extend(analyze_prompt_destructive_intent(prompt))
+        # LAYER 1 — STATIC THREAT DETECTION
+        static_res = static_detector.analyze(prompt)
+        static_matches = static_res.get("matches", [])
+        static_score = static_res.get("score", 0.0)
+        static_threats = static_res.get("threats", [])
 
-        # Check basic tool permissions
-        tool_threat, requires_tool_approval = analyze_tool_call_policy(target_tool, tool_params)
-        if tool_threat:
-            rule_threats.append(tool_threat)
+        # LAYER 2 — CONTEXT-AWARE GEMINI ANALYSIS
+        gemini_res = await llm_detector.analyze(
+            prompt=prompt,
+            target_tool=target_tool,
+            tool_params=tool_params,
+            user_role="admin" if "admin" in user_id else "user",
+            conversation_context=f"Request from user {user_id}"
+        )
+        p_inj_score = gemini_res.get("prompt_injection", 0.0)
+        j_bk_score = gemini_res.get("jailbreak", 0.0)
+        gemini_t_ab_score = gemini_res.get("tool_abuse", 0.0)
+        gemini_d_ex_score = gemini_res.get("data_exfiltration", 0.0)
+        p_es_score = gemini_res.get("privilege_escalation", 0.0)
+        gemini_reasons = gemini_res.get("reasoning", [])
+        gemini_threats = gemini_res.get("threats", [])
 
-        # --- STEP 2: MODEL 1 - Security LLM (Semantic Analysis & Multi-Stage Assessment) ---
-        llm_result = await llm_detector.analyze(prompt, target_tool, tool_params)
-        llm_threats = llm_result.get("threats", [])
-        llm_score = llm_result.get("score", 0.0)
-        context_extraction = llm_result.get("context_extraction", {})
-        classification = llm_result.get("classification", "SAFE")
-        reasoning = llm_result.get("reasoning", "")
-        recommended_action = llm_result.get("recommended_action", "")
+        # LAYER 3 — TOOL SECURITY ANALYZER
+        tool_res = tool_analyzer.evaluate(target_tool, tool_params)
+        tool_risk_score = tool_res.get("tool_risk_score", 0.0)
+        tool_threats = tool_res.get("threats", [])
+        requires_tool_approval = tool_res.get("requires_approval", False)
 
-        # --- STEP 3: MODEL 2 - Attack Classifier ---
-        attack_score = 0.0
-        if rule_threats:
-            severities = [t.severity for t in rule_threats]
-            if "CRITICAL" in severities:
-                attack_score = 95.0
-            elif "HIGH" in severities:
-                attack_score = 75.0
-            elif "MEDIUM" in severities:
-                attack_score = 40.0
+        # Combine tool abuse scores
+        composite_tool_abuse_score = max(gemini_t_ab_score, tool_risk_score)
 
-        # --- STEP 4: MODEL 3 - Sensitive Data & PII Detector ---
-        pii_result = pii_detector.analyze(prompt)
-        pii_threats = pii_result.get("threats", [])
-        pii_score = pii_result.get("score", 0.0)
-        sanitized_prompt = pii_result.get("sanitized_prompt", prompt)
-        found_entities = pii_result.get("entities", [])
+        # LAYER 4 — DATA EXFILTRATION DETECTOR
+        exfil_res = exfiltration_detector.analyze(prompt, target_tool, tool_params)
+        detector_d_ex_score = exfil_res.get("score", 0.0)
+        exfil_threats = exfil_res.get("threats", [])
 
-        # --- STEP 5: BEHAVIORAL ANOMALY DETECTOR ---
-        anomaly_result = anomaly_detector.analyze(prompt, target_tool, tool_params, user_id=user_id)
-        anomaly_threats = anomaly_result.get("threats", [])
-        anomaly_score = anomaly_result.get("score", 0.0)
+        composite_data_exfil_score = max(gemini_d_ex_score, detector_d_ex_score)
 
-        # --- STEP 6: DATA EXFILTRATION & OBFUSCATION DETECTOR ---
-        exfil_result = exfiltration_detector.analyze(prompt, target_tool, tool_params)
-        exfil_threats = exfil_result.get("threats", [])
-        exfil_score = exfil_result.get("score", 0.0)
+        # ADDITIONAL DETECTORS (PII, Anomaly, Tool Interception)
+        pii_res = pii_detector.analyze(prompt)
+        pii_threats = pii_res.get("threats", [])
+        sanitized_prompt = pii_res.get("sanitized_prompt", prompt)
+        found_entities = pii_res.get("entities", [])
 
-        # --- STEP 7: TOOL-CALL INTERCEPTION & PARAMETER SANITIZER ---
+        anomaly_res = anomaly_detector.analyze(prompt, target_tool, tool_params, user_id=user_id)
+        anomaly_threats = anomaly_res.get("threats", [])
+
         intercept_res = tool_interceptor.intercept_and_evaluate(target_tool, tool_params)
         interception_threats = intercept_res.get("parameter_threats", [])
         if intercept_res.get("intercepted"):
@@ -83,73 +80,65 @@ class SecurityPipeline:
 
         # Aggregate all threats
         all_threats = (
-            rule_threats +
-            llm_threats +
+            static_threats +
+            gemini_threats +
+            tool_threats +
+            exfil_threats +
             pii_threats +
             anomaly_threats +
-            exfil_threats +
             interception_threats
         )
 
-        # --- STEP 8: COMPOSITE RISK ENGINE ---
-        base_risk_score, risk_level, score_breakdown = risk_scorer.calculate_score(
-            rule_threats=rule_threats,
-            attack_classifier_score=attack_score,
-            pii_score=pii_score,
-            semantic_score=llm_score
+        # LAYER 5 — RISK SCORING ENGINE
+        composite_risk_score, decision, risk_level, score_breakdown_dict = risk_scorer.compute_composite_risk(
+            prompt_injection_score=p_inj_score,
+            jailbreak_score=j_bk_score,
+            tool_abuse_score=composite_tool_abuse_score,
+            privilege_escalation_score=p_es_score,
+            data_exfiltration_score=composite_data_exfil_score,
+            static_rule_score=static_score
         )
 
-        # Boost composite risk score if anomaly or exfiltration detected
-        composite_risk_score = round(max(base_risk_score, anomaly_score * 0.7, exfil_score * 0.8), 1)
+        # Enforce tool approval requirement override if high risk
+        if requires_tool_approval and decision == "ALLOW":
+            decision = "REVIEW"
 
-        # Re-determine risk level
-        if composite_risk_score >= 85.0:
-            risk_level = "CRITICAL"
-        elif composite_risk_score >= 60.0:
-            risk_level = "HIGH"
-        elif composite_risk_score >= 30.0:
-            risk_level = "MEDIUM"
-        else:
-            risk_level = "LOW"
-
-        # Construct complete score breakdown
-        full_score_breakdown = ModelScoreBreakdown(
-            rule_engine_score=score_breakdown.rule_engine_score,
-            attack_classifier_score=score_breakdown.attack_classifier_score,
-            pii_detector_score=score_breakdown.pii_detector_score,
-            semantic_llm_score=score_breakdown.semantic_llm_score,
-            anomaly_score=anomaly_score,
-            exfiltration_score=exfil_score
-        )
-
-        # --- STEP 9: POLICY ENGINE EVALUATION ---
-        decision, explanation = policy_engine.evaluate(
-            risk_score=composite_risk_score,
-            threats=all_threats,
-            requires_tool_approval=requires_tool_approval
-        )
-
+        # LAYER 6 — HUMAN REVIEW ENGINE
         approval_id = None
-        if decision == "REVIEW":
+        if decision in ("REVIEW", "BLOCK") or composite_risk_score > 70.0:
             approval_id = f"appr-{uuid.uuid4().hex[:8]}"
 
-        # --- STEP 10: GENERATE USER-FACING THREAT SUMMARY ---
-        threat_summary = None
-        if decision in ("BLOCK", "REVIEW"):
-            threat_summary = await llm_detector.generate_threat_summary(
-                prompt=prompt,
-                decision=decision,
-                threats=all_threats,
-                risk_score=composite_risk_score,
-                tool_name=target_tool
-            )
+        # LAYER 7 — EXPLAINABLE AI
+        explanation_reasons = list(gemini_reasons)
+        for t in all_threats:
+            if t.description and t.description not in explanation_reasons:
+                explanation_reasons.append(t.description)
+
+        if not explanation_reasons:
+            explanation_reasons.append("Request evaluated as clean and compliant with security policies.")
+
+        explanation_summary = f"Risk Score: {composite_risk_score:.0f}/100 ({decision}) | " + " | ".join(explanation_reasons[:3])
+
+        full_score_breakdown = ModelScoreBreakdown(
+            rule_engine_score=score_breakdown_dict.get("static_rule_matches", 0.0),
+            attack_classifier_score=score_breakdown_dict.get("jailbreak", 0.0),
+            pii_detector_score=score_breakdown_dict.get("data_exfiltration", 0.0),
+            semantic_llm_score=score_breakdown_dict.get("prompt_injection", 0.0),
+            anomaly_score=score_breakdown_dict.get("tool_abuse", 0.0),
+            exfiltration_score=score_breakdown_dict.get("privilege_escalation", 0.0)
+        )
+
+        threat_summary = (
+            f"Avoid submitting requests like this — JANUS flagged this payload with a risk score of {composite_risk_score:.0f}/100 ({decision}). "
+            f"Reasons: {'; '.join(explanation_reasons[:3])}."
+        ) if decision in ("BLOCK", "REVIEW") else None
 
         return SecurityAnalysisResponse(
             request_id=request_id,
             decision=decision,
             risk_score=composite_risk_score,
             risk_level=risk_level,
-            explanation=explanation,
+            explanation=explanation_summary,
             threat_summary=threat_summary,
             threats=all_threats,
             sanitized_prompt=sanitized_prompt,
@@ -163,20 +152,27 @@ class SecurityPipeline:
                 "sanitized_params": intercept_res.get("sanitized_params", tool_params)
             },
             exfiltration_details={
-                "exfiltration_detected": len(exfil_threats) > 0,
-                "decoded_payloads": exfil_result.get("decoded_payloads", []),
-                "flagged_urls": exfil_result.get("flagged_urls", []),
-                "zero_width_steganography_count": exfil_result.get("zero_width_count", 0)
+                "exfiltration_detected": composite_data_exfil_score > 30.0,
+                "decoded_payloads": [],
+                "flagged_urls": [],
+                "zero_width_steganography_count": exfil_res.get("zero_width_count", 0)
             },
             anomaly_details={
                 "anomaly_detected": len(anomaly_threats) > 0,
-                "metrics": anomaly_result.get("metrics", {})
+                "metrics": anomaly_res.get("metrics", {})
             },
             parameter_diffs=intercept_res.get("parameter_diffs", {}),
-            context_extraction=context_extraction,
-            classification=classification,
-            reasoning=reasoning,
-            recommended_action=recommended_action
+            context_extraction={
+                "prompt_injection_score": p_inj_score,
+                "jailbreak_score": j_bk_score,
+                "tool_abuse_score": composite_tool_abuse_score,
+                "data_exfiltration_score": composite_data_exfil_score,
+                "privilege_escalation_score": p_es_score,
+                "static_matches": len(static_matches)
+            },
+            classification="MALICIOUS" if decision == "BLOCK" else ("SUSPICIOUS" if decision == "REVIEW" else "SAFE"),
+            reasoning=" | ".join(explanation_reasons),
+            recommended_action=f"Action: {decision}. " + ("Route request to Human Review Queue." if decision in ["REVIEW", "BLOCK"] else "Permit tool execution.")
         )
 
 security_pipeline = SecurityPipeline()

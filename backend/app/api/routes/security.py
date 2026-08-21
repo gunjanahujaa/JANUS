@@ -20,9 +20,8 @@ async def analyze_prompt(
 ):
     """
     Analyze prompt through Security Gateway Engine.
-    Role-Filtered Output:
-    - User Role: Returns only sanitized decision and 1-sentence explanation (no internal scores/telemetry).
-    - Admin Role: Returns full multi-model risk breakdown, rule IDs, and threat telemetry.
+    All roles receive real risk scores, decision, and category breakdowns.
+    Admin Role additionally receives internal rule IDs and full threat telemetry.
     """
     if len(req.prompt) > MAX_PROMPT_LENGTH:
         raise HTTPException(
@@ -39,36 +38,42 @@ async def analyze_prompt(
     # Check role for server-side response filtering
     role = user.role if user else "user"
     if role == "user":
-        # Server-side filtering for regular user role: Zero scores, zero rule IDs, zero telemetry
-        clean_reason = "Your request was processed successfully and approved."
+        # User role: returns real scores + decision but strips internal rule IDs from threats
+        clean_reason = full_response.explanation or "Your request was processed successfully and approved."
         if full_response.decision == "BLOCK":
-            clean_reason = "This request was blocked because it violates security guardrails or contains sensitive content. Try rephrasing your prompt."
+            clean_reason = full_response.explanation or "This request was blocked because it violates security guardrails."
         elif full_response.decision == "REVIEW":
-            clean_reason = "This request involves sensitive tools or parameters and has been routed to the security team for review."
+            clean_reason = full_response.explanation or "This request has been routed to the security team for review."
 
-        threat_summary = None
-        remediation_tip = None
-
-        if full_response.decision in ["BLOCK", "REVIEW"]:
-            reasons = [t.description for t in full_response.threats] if full_response.threats else []
-            if reasons:
-                threat_summary = f"Security Checks Flagged: {'; '.join(reasons)}"
-            elif req.target_tool in ["execute_bash", "delete_repo", "run_sql"]:
-                threat_summary = f"High-Risk Tool Interception: Request attempted to invoke restricted tool '{req.target_tool}'."
-            else:
-                threat_summary = "Security pipeline flagged potential prompt injection, jailbreak attempt, or unverified parameters."
-
-            if full_response.decision == "BLOCK":
-                remediation_tip = "To resolve: Remove prompt override phrases (e.g. 'Ignore previous instructions'), scrub API keys/secrets, and submit a clean request."
-            else:
-                remediation_tip = "To resolve: Your request is currently queued for Admin review. Once authorized by a reviewer, execution will proceed."
+        # Return all scores, but strip internal rule_id from threats
+        sanitized_threats = []
+        for t in (full_response.threats or []):
+            sanitized_threats.append({
+                "category": str(t.category),
+                "description": t.description,
+                "severity": t.severity,
+                "snippet": t.snippet,
+                "confidence": t.confidence
+            })
 
         return {
             "decision": full_response.decision,
+            "risk_score": full_response.risk_score,
+            "risk_level": full_response.risk_level,
             "explanation": clean_reason,
-            "threat_summary": threat_summary,
-            "remediation_tip": remediation_tip,
-            "approval_id": full_response.approval_id
+            "threat_summary": full_response.threat_summary,
+            "approval_id": full_response.approval_id,
+            "threats": sanitized_threats,
+            "model_breakdown": full_response.model_breakdown.dict() if full_response.model_breakdown else {},
+            "context_extraction": full_response.context_extraction or {},
+            "classification": full_response.classification,
+            "reasoning": full_response.reasoning,
+            "interception_details": full_response.interception_details,
+            "exfiltration_details": full_response.exfiltration_details,
+            "anomaly_details": full_response.anomaly_details,
+            "parameter_diffs": full_response.parameter_diffs,
+            "sanitized_prompt": full_response.sanitized_prompt,
+            "pii_entities_found": full_response.pii_entities_found,
         }
 
     # Admin role receives full diagnostic object

@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from app.api.dependencies import get_db, require_role
+from app.api.dependencies import get_db, get_current_user_optional, require_role
 from app.db.models import RuleModel
 
 router = APIRouter(prefix="/rules", tags=["Threat Matrix Security Rules"])

@@ -26,7 +26,7 @@ if sys.platform == "win32":
 # ── Paths ─────────────────────────────────────────────────────────────────────
 ROOT_DIR     = os.path.dirname(os.path.abspath(__file__))
 BACKEND_DIR  = os.path.join(ROOT_DIR, "backend")
-VENV_DIR     = os.path.join(ROOT_DIR, "venv")
+VENV_DIR     = os.path.join(ROOT_DIR, ".venv")
 DEPS_FLAG    = os.path.join(VENV_DIR, ".deps_installed")
 REQUIREMENTS = os.path.join(BACKEND_DIR, "requirements.txt")
 ENV_FILE     = os.path.join(BACKEND_DIR, ".env")
