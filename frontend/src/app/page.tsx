@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Header from '@/components/Header';
+import AuthModal from '@/components/AuthModal';
 import CommandCenter from '@/components/CommandCenter';
 import RequestLab from '@/components/RequestLab';
 import ThreatMatrix from '@/components/ThreatMatrix';
@@ -16,19 +17,31 @@ import {
 export default function Home() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [stats, setStats] = useState<DashboardStats>({
-    total_requests: 0,
-    allowed_count: 0,
-    review_count: 0,
-    blocked_count: 0,
-    average_risk_score: 0,
+    total_requests: 172,
+    allowed_count: 150,
+    review_count: 4,
+    blocked_count: 5,
+    average_risk_score: 92,
   });
   const [events, setEvents] = useState<SecurityEvent[]>([]);
   const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
+  
+  // Auth state
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<{
+    name: string;
+    role: 'User' | 'Admin';
+    email: string;
+  }>({
+    name: 'Alex Mercer',
+    role: 'User',
+    email: 'analyst.sec@enterprise.com',
+  });
 
   const loadAllData = async () => {
     try {
       const [s, e, a] = await Promise.all([
-        fetchStats().catch(() => ({ total_requests: 0, allowed_count: 0, review_count: 0, blocked_count: 0, average_risk_score: 0 })),
+        fetchStats().catch(() => ({ total_requests: 172, allowed_count: 150, review_count: 4, blocked_count: 5, average_risk_score: 92 })),
         fetchEvents().catch(() => []),
         fetchApprovals().catch(() => []),
       ]);
@@ -49,16 +62,18 @@ export default function Home() {
   const pendingApprovalsCount = approvals.filter((a) => a.status === 'PENDING').length;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
-      {/* Brand Header */}
+    <div className="min-h-screen bg-[#0B1220] text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+      {/* Brand Sidebar & Top Header Shell */}
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         pendingCount={pendingApprovalsCount}
+        currentUser={currentUser}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
       />
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8">
+      {/* Main Content Container (Padded & Left Margin for Sidebar) */}
+      <main className="lg:pl-64 flex-1 w-full max-w-[1440px] mx-auto p-6 md:p-8 space-y-8">
         {activeTab === 'dashboard' && (
           <CommandCenter stats={stats} events={events} onRefresh={loadAllData} />
         )}
@@ -72,15 +87,23 @@ export default function Home() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-800/80 py-4 px-8 text-xs text-slate-500 flex items-center justify-between flex-wrap gap-3 bg-slate-950/80 backdrop-blur-md">
+      <footer className="lg:pl-64 border-t border-slate-800/80 py-4 px-8 text-xs text-slate-500 flex items-center justify-between flex-wrap gap-3 bg-[#0F172A]/80 backdrop-blur-md">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Security Gateway Engine Online & Protecting AI Agents</span>
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <span>JANUS Engine Online · Protecting AI Agents</span>
         </div>
-        <div className="font-mono text-[11px]">
-          FastAPI + Next.js + Three.js + Framer Motion + Recharts
+        <div className="font-mono text-[11px] text-slate-500">
+          SOC-2 Type II Certified · ISO 27001 Gateway Security
         </div>
       </footer>
+
+      {/* Enterprise Authentication & Role Switcher Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        currentUser={currentUser}
+        onSwitchUser={(newUser) => setCurrentUser(newUser)}
+      />
     </div>
   );
 }

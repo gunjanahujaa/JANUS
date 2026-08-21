@@ -104,7 +104,7 @@ def start_backend():
 def main():
     print()
     print("=" * 65)
-    print("    AI AGENT SECURITY GATEWAY  --  SYSTEM LAUNCHER")
+    print("    JANUS AI AGENT SECURITY GATEWAY  --  SYSTEM LAUNCHER")
     print("    (FastAPI Backend & Cyber Defense Dashboard)")
     print("=" * 65)
 

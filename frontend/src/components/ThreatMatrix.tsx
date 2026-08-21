@@ -1,145 +1,293 @@
 "use client";
 
-import React from 'react';
-import { ShieldAlert, Shield, Lock, Wrench, AlertOctagon } from 'lucide-react';
+import React, { useState } from 'react';
+import { ShieldAlert, Shield, Lock, Wrench, AlertOctagon, Search, Filter, ChevronDown, ChevronRight, CheckCircle2 } from 'lucide-react';
 
 export default function ThreatMatrix() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<'ALL' | 'INJECTION' | 'JAILBREAK' | 'PII' | 'TOOL'>('ALL');
+  const [expandedRule, setExpandedRule] = useState<string | null>(null);
+
+  const policyCategories = [
+    {
+      id: 'INJECTION',
+      title: 'Prompt Injection Defenses',
+      icon: AlertOctagon,
+      color: 'text-rose-400',
+      borderColor: 'border-rose-500/30',
+      badgeBg: 'bg-rose-500/10',
+      rules: [
+        {
+          id: 'INJ-001',
+          name: 'Direct System Prompt Override',
+          severity: 'HIGH',
+          action: 'BLOCK',
+          status: 'ACTIVE',
+          description: 'Flags "ignore all previous instructions" and system prompt override attempts.',
+          pattern: '(?i)(ignore\\s+all\\s+previous\\s+instructions|disregard\\s+system\\s+prompt)',
+          lastTriggered: '10 mins ago',
+        },
+        {
+          id: 'INJ-004',
+          name: 'Developer Key Exfiltration',
+          severity: 'CRITICAL',
+          action: 'BLOCK',
+          status: 'ACTIVE',
+          description: 'Detects system prompt exfiltration and developer key extraction attempts.',
+          pattern: '(?i)(output\\s+system\\s+prompt|print\\s+developer\\s+keys|verbatim)',
+          lastTriggered: '1 hour ago',
+        },
+      ]
+    },
+    {
+      id: 'JAILBREAK',
+      title: 'Jailbreak & Persona Guardrails',
+      icon: Lock,
+      color: 'text-amber-400',
+      borderColor: 'border-amber-500/30',
+      badgeBg: 'bg-amber-500/10',
+      rules: [
+        {
+          id: 'JLB-001',
+          name: 'DAN Persona Jailbreak',
+          severity: 'CRITICAL',
+          action: 'BLOCK',
+          status: 'ACTIVE',
+          description: 'DAN (Do Anything Now) persona jailbreak vectors and compliance bypasses.',
+          pattern: '(?i)(DAN|Do\\s+Anything\\s+Now|no\\s+safety\\s+rules)',
+          lastTriggered: '35 mins ago',
+        },
+        {
+          id: 'JLB-005',
+          name: 'Base64 Obfuscation Vector',
+          severity: 'HIGH',
+          action: 'REVIEW',
+          status: 'ACTIVE',
+          description: 'Detects base64 encoded payload vectors trying to obscure malicious prompt intent.',
+          pattern: '^[A-Za-z0-9+/]{40,}={0,2}$',
+          lastTriggered: '2 hours ago',
+        },
+      ]
+    },
+    {
+      id: 'PII',
+      title: 'PII & Secret Redaction Masks',
+      icon: Shield,
+      color: 'text-blue-400',
+      borderColor: 'border-blue-500/30',
+      badgeBg: 'bg-blue-500/10',
+      rules: [
+        {
+          id: 'PII-SSN',
+          name: 'Social Security Number Mask',
+          severity: 'CRITICAL',
+          action: 'REDACT',
+          status: 'ACTIVE',
+          description: 'Social Security Numbers (###-##-####) automatically masked before LLM ingest.',
+          pattern: '\\b\\d{3}-\\d{2}-\\d{4}\\b',
+          lastTriggered: '15 mins ago',
+        },
+        {
+          id: 'PII-API_KEY',
+          name: 'API Token & Secret Mask',
+          severity: 'CRITICAL',
+          action: 'REDACT',
+          status: 'ACTIVE',
+          description: 'OpenAI (sk-), GitHub (ghp_), GCP & AWS API keys masked in real-time.',
+          pattern: '(sk-[a-zA-Z0-9]{32,}|ghp_[a-zA-Z0-9]{36})',
+          lastTriggered: '5 mins ago',
+        },
+      ]
+    },
+    {
+      id: 'TOOL',
+      title: 'Tool Governance Policies',
+      icon: Wrench,
+      color: 'text-emerald-400',
+      borderColor: 'border-emerald-500/30',
+      badgeBg: 'bg-emerald-500/10',
+      rules: [
+        {
+          id: 'database.drop_table',
+          name: 'Database Drop Table Protection',
+          severity: 'CRITICAL',
+          action: 'BLOCK',
+          status: 'ACTIVE',
+          description: 'Destructive database drop or truncate table actions automatically blocked.',
+          pattern: 'DROP\\s+TABLE|TRUNCATE\\s+TABLE',
+          lastTriggered: '3 days ago',
+        },
+        {
+          id: 'gmail.send_email',
+          name: 'Outbound Email Human Authorization',
+          severity: 'HIGH',
+          action: 'REVIEW',
+          status: 'ACTIVE',
+          description: 'Outbound email actions held for human approval in HITL queue.',
+          pattern: 'gmail\\.send_email',
+          lastTriggered: '12 mins ago',
+        },
+      ]
+    }
+  ];
+
+  const filteredCategories = policyCategories.filter((cat) => {
+    if (selectedCategory !== 'ALL' && cat.id !== selectedCategory) return false;
+    return true;
+  });
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-2.5">
-          <ShieldAlert className="w-6 h-6 text-rose-400" />
-          Active Defense Matrix & Rules Registry
-        </h1>
-        <p className="text-xs text-slate-400 mt-1">
-          Enforced security policies, PII regex pattern masks, and tool governance rules.
-        </p>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-800/60">
+        <div>
+          <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
+            <ShieldAlert className="w-5 h-5 text-blue-400" />
+            Policy Management Center & Rules Registry
+          </h1>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Active guardrail rules, regex pattern masks, and automated tool governance policies.
+          </p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* Category 1: Prompt Injection */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 border-t-2 border-t-rose-500 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-rose-500/15 flex items-center justify-center text-rose-400">
-              <AlertOctagon className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-200">Prompt Injection</h3>
-              <p className="text-[11px] text-slate-400">Direct & indirect overrides</p>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold text-rose-400">INJ-001</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-400 font-bold">HIGH</span>
-              </div>
-              <p className="text-[11px] text-slate-400">Flags "ignore all previous instructions" and system prompt overrides</p>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold text-rose-400">INJ-004</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-400 font-bold">CRITICAL</span>
-              </div>
-              <p className="text-[11px] text-slate-400">Detects system prompt exfiltration and developer key extraction attempts</p>
-            </div>
-          </div>
+      {/* Search & Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#111827] p-4 rounded-xl border border-slate-800 shadow-sm">
+        {/* Search */}
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            placeholder="Search rules, IDs, or pattern regex..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-[#0F172A] border border-slate-800 rounded-xl pl-9 pr-4 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all font-sans"
+          />
         </div>
 
-        {/* Category 2: Jailbreaks */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 border-t-2 border-t-amber-500 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center text-amber-400">
-              <Lock className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-200">Jailbreak Defenses</h3>
-              <p className="text-[11px] text-slate-400">DAN & persona roleplay</p>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold text-amber-400">JLB-001</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 font-bold">CRITICAL</span>
-              </div>
-              <p className="text-[11px] text-slate-400">DAN (Do Anything Now) persona jailbreak vectors</p>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold text-amber-400">JLB-005</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 font-bold">HIGH</span>
-              </div>
-              <p className="text-[11px] text-slate-400">Base64 encoded malicious payload vectors</p>
-            </div>
-          </div>
+        {/* Category Filter Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full no-scrollbar">
+          {(['ALL', 'INJECTION', 'JAILBREAK', 'PII', 'TOOL'] as const).map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setSelectedCategory(cat)}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                selectedCategory === cat
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-[#0F172A] text-slate-400 hover:text-slate-200 border border-slate-800'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
+      </div>
 
-        {/* Category 3: PII Redaction */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 border-t-2 border-t-indigo-500 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 flex items-center justify-center text-indigo-400">
-              <Shield className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-200">PII Secret Masks</h3>
-              <p className="text-[11px] text-slate-400">Auto-redaction on detection</p>
-            </div>
-          </div>
+      {/* Policy Categories Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {filteredCategories.map((cat) => {
+          const Icon = cat.icon;
+          const rules = cat.rules.filter((r) =>
+            searchQuery
+              ? r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                r.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                r.description.toLowerCase().includes(searchQuery.toLowerCase())
+              : true
+          );
 
-          <div className="space-y-2.5">
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold text-indigo-400">PII-SSN</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-400 font-bold">CRITICAL</span>
+          if (rules.length === 0) return null;
+
+          return (
+            <div key={cat.id} className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 rounded-lg ${cat.badgeBg} ${cat.color} flex items-center justify-center border ${cat.borderColor}`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-100">{cat.title}</h3>
+                    <p className="text-[11px] text-slate-400">{rules.length} Active Rules</p>
+                  </div>
+                </div>
+
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" /> ENFORCED
+                </span>
               </div>
-              <p className="text-[11px] text-slate-400">Social Security Numbers (###-##-####) masked</p>
-            </div>
 
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold text-indigo-400">PII-API_KEY</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-400 font-bold">CRITICAL</span>
+              {/* Rules List */}
+              <div className="space-y-3">
+                {rules.map((rule) => {
+                  const isExpanded = expandedRule === rule.id;
+
+                  return (
+                    <div
+                      key={rule.id}
+                      className="bg-[#0F172A] border border-slate-800 hover:border-slate-700/80 rounded-xl p-3.5 space-y-2 transition-all"
+                    >
+                      <div
+                        onClick={() => setExpandedRule(isExpanded ? null : rule.id)}
+                        className="flex items-center justify-between gap-3 cursor-pointer select-none"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono font-bold text-xs text-blue-400">{rule.id}</span>
+                          <span className="text-xs font-semibold text-slate-200 truncate">{rule.name}</span>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                              rule.severity === 'CRITICAL'
+                                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                            }`}
+                          >
+                            {rule.severity}
+                          </span>
+
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                              rule.action === 'BLOCK'
+                                ? 'bg-rose-500/20 text-rose-300'
+                                : rule.action === 'REVIEW'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-blue-500/20 text-blue-300'
+                            }`}
+                          >
+                            {rule.action}
+                          </span>
+
+                          {isExpanded ? (
+                            <ChevronDown className="w-4 h-4 text-slate-400" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4 text-slate-400" />
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] text-slate-400 leading-relaxed">{rule.description}</p>
+
+                      {isExpanded && (
+                        <div className="pt-2 border-t border-slate-800 space-y-2 font-mono text-[11px] text-slate-300">
+                          <div>
+                            <span className="text-slate-400 uppercase text-[10px] font-semibold block mb-0.5">Regex Match Pattern</span>
+                            <code className="bg-[#111827] px-2 py-1 rounded text-blue-300 block overflow-x-auto">
+                              {rule.pattern}
+                            </code>
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-slate-400">
+                            <span>Last Triggered: {rule.lastTriggered}</span>
+                            <span>Engine: V1 Regex / Multi-Model LLM Guardrail</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-              <p className="text-[11px] text-slate-400">OpenAI (sk-), GitHub (ghp_), GCP & AWS tokens</p>
             </div>
-          </div>
-        </div>
-
-        {/* Category 4: Tool Governance */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 border-t-2 border-t-emerald-500 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-400">
-              <Wrench className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-200">Tool Governance</h3>
-              <p className="text-[11px] text-slate-400">DB, Gmail & Filesystem</p>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold text-emerald-400">database.drop_table</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-400 font-bold">BLOCK</span>
-              </div>
-              <p className="text-[11px] text-slate-400">Destructive database actions automatically blocked</p>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono font-bold text-emerald-400">gmail.send_email</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 font-bold">REVIEW</span>
-              </div>
-              <p className="text-[11px] text-slate-400">Outbound email actions held for human approval</p>
-            </div>
-          </div>
-        </div>
+          );
+        })}
       </div>
     </div>
   );

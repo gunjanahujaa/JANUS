@@ -27,9 +27,9 @@ export default function Network3D() {
     const positions: THREE.Vector3[] = [];
     const velocities: THREE.Vector3[] = [];
 
-    const nodeGeometry = new THREE.SphereGeometry(0.28, 16, 16);
-    const nodeMaterial = new THREE.MeshBasicMaterial({ color: 0x06b6d4 });
-    const alertMaterial = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+    const nodeGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+    const nodeMaterial = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+    const alertMaterial = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const warningMaterial = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
 
     for (let i = 0; i < nodeCount; i++) {
@@ -49,9 +49,9 @@ export default function Network3D() {
       positions.push(pos);
       velocities.push(
         new THREE.Vector3(
-          (Math.random() - 0.5) * 0.015,
-          (Math.random() - 0.5) * 0.015,
-          (Math.random() - 0.5) * 0.015
+          (Math.random() - 0.5) * 0.012,
+          (Math.random() - 0.5) * 0.012,
+          (Math.random() - 0.5) * 0.012
         )
       );
     }
@@ -60,9 +60,9 @@ export default function Network3D() {
     const maxDistance = 5.2;
     const linesGeometry = new THREE.BufferGeometry();
     const linesMaterial = new THREE.LineBasicMaterial({
-      color: 0x6366f1,
+      color: 0x334155,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.4,
     });
     const lineMesh = new THREE.LineSegments(linesGeometry, linesMaterial);
     scene.add(lineMesh);
@@ -70,18 +70,15 @@ export default function Network3D() {
     let animationFrameId: number;
 
     const animate = () => {
-      // Update Node Positions
       const linePositions: number[] = [];
 
       for (let i = 0; i < nodeCount; i++) {
         nodes[i].position.add(velocities[i]);
 
-        // Bounce boundaries
         if (Math.abs(nodes[i].position.x) > 9.5) velocities[i].x *= -1;
         if (Math.abs(nodes[i].position.y) > 6) velocities[i].y *= -1;
         if (Math.abs(nodes[i].position.z) > 5) velocities[i].z *= -1;
 
-        // Connect nearby nodes
         for (let j = i + 1; j < nodeCount; j++) {
           const dist = nodes[i].position.distanceTo(nodes[j].position);
           if (dist < maxDistance) {
@@ -94,8 +91,8 @@ export default function Network3D() {
       linesGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
       linesGeometry.computeBoundingSphere();
 
-      scene.rotation.y += 0.0015;
-      scene.rotation.x += 0.0008;
+      scene.rotation.y += 0.0012;
+      scene.rotation.x += 0.0006;
 
       renderer.render(scene, camera);
       animationFrameId = requestAnimationFrame(animate);
@@ -125,14 +122,14 @@ export default function Network3D() {
   }, []);
 
   return (
-    <div className="relative w-full h-full min-h-[220px] rounded-xl overflow-hidden bg-slate-950/60 border border-slate-800/80 p-2">
+    <div className="relative w-full h-full min-h-[200px] rounded-xl overflow-hidden bg-[#111827] border border-slate-800 p-2">
       <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-        <span className="text-[11px] font-mono font-semibold tracking-wider text-cyan-400 uppercase">
+        <span className="w-2 h-2 rounded-full bg-blue-400" />
+        <span className="text-[11px] font-mono font-semibold tracking-wider text-slate-300 uppercase">
           3D Security Topology Graph
         </span>
       </div>
-      <div ref={containerRef} className="w-full h-full min-h-[200px]" />
+      <div ref={containerRef} className="w-full h-full min-h-[180px]" />
     </div>
   );
 }

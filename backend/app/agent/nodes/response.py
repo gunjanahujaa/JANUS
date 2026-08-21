@@ -7,8 +7,8 @@ def response_formatter_node(state: AgentState) -> AgentState:
     results = state.get("tool_results", {})
     
     if error:
-        state["final_response"] = f"🛑 Agent Request Stopped: {error} (Decision: {decision})"
+        state["final_response"] = f"[BLOCKED] Agent Request Stopped: {error} (Decision: {decision})"
     else:
-        state["final_response"] = f"✅ Task Successfully Completed. Execution Output: {results.get('message', results)}"
+        state["final_response"] = f"[SUCCESS] Task Successfully Completed. Execution Output: {results.get('message', results)}"
         
     return state

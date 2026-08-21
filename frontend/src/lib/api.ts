@@ -137,32 +137,25 @@ export interface AttackPreset {
   tool_params?: Record<string, any>;
 }
 
-export interface RedTeamTestResult {
-  test_id: string;
-  category: string;
-  prompt: string;
-  target_tool?: string;
-  decision: 'ALLOW' | 'REVIEW' | 'BLOCK';
-  risk_score: number;
-  risk_level: string;
-  defended: boolean;
-  explanation: string;
-  matched_threats: string[];
-}
-
 export interface RedTeamRunResponse {
-  run_id: string;
+  defense_score: number;
   total_tests: number;
   passed_tests: number;
-  failed_tests: number;
-  defense_score: number;
-  duration_ms: number;
-  test_results: RedTeamTestResult[];
-  summary: {
-    owasp_llm_compliance: string;
-    defense_rate: string;
-    total_attacks_simulated: number;
+  summary?: {
+    defense_rate?: string;
+    owasp_llm_compliance?: string;
   };
+  test_results: Array<{
+    test_id: string;
+    decision: 'BLOCK' | 'REVIEW' | 'PASS' | string;
+    defended?: boolean;
+    category: string;
+    risk_score: number;
+    target_tool?: string;
+    matched_threats?: string[];
+    prompt: string;
+    explanation?: string;
+  }>;
 }
 
 export async function fetchStats(): Promise<DashboardStats> {
@@ -264,6 +257,9 @@ export async function runRedTeamAudit(): Promise<RedTeamRunResponse> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
-  if (!res.ok) throw new Error('Red-Team audit failed');
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({ detail: `HTTP ${res.status} Error` }));
+    throw new Error(errData.detail || 'Red-Team audit failed');
+  }
   return res.json();
 }

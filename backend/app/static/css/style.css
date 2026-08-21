@@ -1,11 +1,11 @@
 :root {
     --primary: #00ff88;
     --secondary: #00d4ff;
-    --accent: #ff6b6b;
+    --accent: #00e5ff;
     --success: #51cf66;
-    --warning: #ffd43b;
+    --warning: #f59e0b;
     --danger: #ff4757;
-    --violet: #a855f7;
+    --violet: #00d4ff;
     
     --bg-dark: #070a13;
     --bg-darker: #03050a;
@@ -21,19 +21,19 @@
     --text-muted: #64748b;
     
     --gradient-1: linear-gradient(135deg, #00ff88 0%, #00d4ff 100%);
-    --gradient-2: linear-gradient(135deg, #00d4ff 0%, #a855f7 100%);
-    --gradient-danger: linear-gradient(135deg, #ff4757 0%, #ff6b6b 100%);
-    --gradient-admin: linear-gradient(135deg, #ff4757 0%, #a855f7 100%);
+    --gradient-2: linear-gradient(135deg, #00d4ff 0%, #00ff88 100%);
+    --gradient-danger: linear-gradient(135deg, #ff4757 0%, #ef4444 100%);
+    --gradient-admin: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
     
-    --shadow-glow: 0 0 30px rgba(0, 255, 136, 0.25);
-    --shadow-glow-strong: 0 0 50px rgba(0, 255, 136, 0.45);
-    --shadow-admin: 0 0 50px rgba(255, 71, 87, 0.45);
+    --shadow-glow: 0 0 20px rgba(0, 255, 136, 0.2);
+    --shadow-glow-strong: 0 0 35px rgba(0, 255, 136, 0.35);
+    --shadow-admin: 0 0 35px rgba(0, 212, 255, 0.25);
     
     --font-primary: 'Tajawal', sans-serif;
     --font-code: 'Fira Code', monospace;
     --font-tech: 'Orbitron', monospace;
     
-    --transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -223,17 +223,23 @@ body {
 }
 
 .role-pill {
-    padding: 0.2rem 0.55rem;
-    border-radius: 12px;
-    font-size: 0.7rem;
-    font-weight: 800;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
     text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border: 1px solid transparent;
 }
-.role-pill.admin { background: var(--danger); color: #fff; }
-.role-pill.user { background: var(--secondary); color: #000; }
-.role-pill.allow { background: var(--success); color: #000; }
-.role-pill.block { background: var(--danger); color: #fff; }
-.role-pill.review { background: var(--warning); color: #000; }
+.role-pill.admin { background: rgba(0, 212, 255, 0.12); color: var(--secondary); border-color: var(--secondary); }
+.role-pill.user { background: rgba(0, 255, 136, 0.12); color: var(--primary); border-color: var(--primary); }
+.role-pill.allow { background: rgba(81, 207, 102, 0.15); color: var(--success); border-color: var(--success); }
+.role-pill.block { background: rgba(255, 71, 87, 0.15); color: var(--danger); border-color: var(--danger); }
+.role-pill.review { background: rgba(245, 158, 11, 0.15); color: var(--warning); border-color: var(--warning); }
+.role-pill.critical { background: rgba(255, 71, 87, 0.15); color: #ff4757; border-color: #ff4757; }
+.role-pill.high { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border-color: #f59e0b; }
+.role-pill.medium { background: rgba(234, 179, 8, 0.15); color: #eab308; border-color: #eab308; }
+.role-pill.low { background: rgba(100, 116, 139, 0.15); color: #94a3b8; border-color: #64748b; }
 
 /* ── DUAL SWAPPABLE LOGIN PORTAL OVERLAY ────────────────────────────────────── */
 .portal-overlay {
@@ -328,9 +334,10 @@ body {
 }
 
 .swap-btn.active.admin-mode {
-    background: var(--gradient-admin);
-    color: #fff;
-    box-shadow: 0 0 20px var(--danger);
+    background: #0f172a;
+    border: 1px solid var(--secondary);
+    color: var(--secondary);
+    box-shadow: 0 0 15px rgba(0, 212, 255, 0.25);
 }
 
 /* Swappable Form View Container */

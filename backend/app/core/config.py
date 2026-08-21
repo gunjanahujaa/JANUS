@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
 class Settings(BaseSettings):
-    APP_NAME: str = "AI Agent Security Gateway"
+    APP_NAME: str = "JANUS AI Agent Security Gateway"
     APP_ENV: str = "development"
     LOG_LEVEL: str = "INFO"
     SECRET_KEY: str = "super-secret-gateway-key"
